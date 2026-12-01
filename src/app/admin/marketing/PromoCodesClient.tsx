@@ -224,7 +224,7 @@ const CLAIMS: { value: Claim; label: string; hint: string }[] = [
   {
     value: 'AUTOMATIC',
     label: 'Automatic',
-    hint: 'No code at all. It applies on its own to every qualifying order and is shown on the event page. This is what an early bird is, and the only way a discounted category price can be given.',
+    hint: 'No code at all. It applies on its own to every qualifying order and is shown on the event page. This is what an early bird is.',
   },
 ];
 
@@ -638,8 +638,9 @@ export default function PromoCodesClient({
                 : {},
             // Only the kind that has a price list to cap. A group deal
             // posting the boxes it never rendered would be inventing values.
+            // Vouchers have no seat caps (each is single-use), so none are sent.
             categoryLimits:
-              form.discountType === DISCOUNT_TYPES.CATEGORY_PRICE
+              form.discountType === DISCOUNT_TYPES.CATEGORY_PRICE && claim !== 'VOUCHERS'
                 ? form.categoryLimits
                 : {},
             // The per-runner kinds' own fields, and only theirs, for the same
@@ -1066,7 +1067,6 @@ export default function PromoCodesClient({
       discountType: next,
       ...(valueMeansSomethingElse ? { discountValue: '' } : {}),
     });
-    if (next === DISCOUNT_TYPES.CATEGORY_PRICE) setClaim('AUTOMATIC');
     // Not offered for the per-runner kinds yet, so the claim moves to the
     // first one that is, rather than leaving a disabled option selected.
     if (limitCountsRunners(next) && claim === 'AUTOMATIC') setClaim('CODE');
@@ -1111,8 +1111,9 @@ export default function PromoCodesClient({
   // count boxes belong beside the prices — always, now that they are the only
   // count a promotion has. A cap and a date window are not alternatives here:
   // "50 runners at this price, until the 30th" is one perfectly ordinary
-  // early bird.
-  const perCategoryLimits = type === DISCOUNT_TYPES.CATEGORY_PRICE;
+  // early bird. Not for vouchers: each one is spent once by its own limit of
+  // 1, so a seat cap beside it would be a second limit that never matters.
+  const perCategoryLimits = type === DISCOUNT_TYPES.CATEGORY_PRICE && claim !== 'VOUCHERS';
 
   // Percentage or fixed: a value per runner, optional categories, and a limit
   // counted in runners.
@@ -1939,9 +1940,10 @@ export default function PromoCodesClient({
                         );
                       })}
                       <p className="text-xs text-secondary">
-                        Leave a category blank to keep its own price. Runners see the old price
-                        struck through and the new one beside it, both on the event page and while
-                        they register.
+                        Leave a category blank to keep its own price.
+                        {claim === 'AUTOMATIC'
+                          ? ' Runners see the old price struck through and the new one beside it, both on the event page and while they register.'
+                          : ' Runners who enter the code pay the new price for that category.'}
                         {perCategoryLimits
                           ? ' The second box is how many runners may take that price — leave it blank for no limit. It counts runners, not orders, so a group of three takes three.'
                           : ''}
@@ -2011,18 +2013,14 @@ export default function PromoCodesClient({
                     too — it becomes a column of 44px rows. */}
                 <div className="flex @max-[25rem]:flex-col rounded-panel border border-[var(--dash-border)] bg-[var(--dash-surface)] p-1">
                   {CLAIMS.map(option => {
-                    // A discounted category price is drawn onto the options a
-                    // runner is choosing between, so it cannot be something
-                    // only the people holding a code may claim. The other two
-                    // are disabled rather than hidden: a control that loses
-                    // buttons when a select changes reads as a bug, and a
-                    // disabled one with a reason under it reads as a rule.
-                    // The per-runner kinds are the mirror image: a code or
+                    // A discounted category price takes all three (owner,
+                    // 2026-12-01). The per-runner kinds take a code or
                     // vouchers, never automatic (not offered yet — the early
-                    // bird it would be for is the category price).
-                    const unavailable =
-                      (type === DISCOUNT_TYPES.CATEGORY_PRICE && option.value !== 'AUTOMATIC') ||
-                      (perRunner && option.value === 'AUTOMATIC');
+                    // bird it would be for is the category price). Disabled
+                    // rather than hidden: a control that loses buttons when a
+                    // select changes reads as a bug, and a disabled one with
+                    // a reason under it reads as a rule.
+                    const unavailable = perRunner && option.value === 'AUTOMATIC';
                     return (
                       <button
                         key={option.value}
@@ -2045,9 +2043,13 @@ export default function PromoCodesClient({
                 </div>
                 <FieldError id="promo-claim-error" message={errorFor('automatic')} />
                 <p className="text-xs text-secondary">
-                  {type === DISCOUNT_TYPES.CATEGORY_PRICE
-                    ? 'A discounted category price is shown on the event page beside the option it reprices, so there is nothing to hand out and no code to type.'
-                    : CLAIMS.find(option => option.value === claim)?.hint}
+                  {CLAIMS.find(option => option.value === claim)?.hint}
+                  {type === DISCOUNT_TYPES.CATEGORY_PRICE &&
+                    (claim === 'AUTOMATIC'
+                      ? ' The promotion price is shown on the event page beside the option it reprices.'
+                      : claim === 'VOUCHERS'
+                        ? ' Each voucher gives the promotion price to one runner. It is not shown on the event page — only a runner who types a voucher gets it.'
+                        : ' It is not shown on the event page — only runners who type the code get the promotion price.')}
                   {perRunner &&
                     (type === DISCOUNT_TYPES.FREE_ENTRY
                       ? ' A free entry is never automatic: only a runner given the code gets it, one runner per order.'

@@ -113,17 +113,38 @@ export async function POST(request: Request) {
         // createMany cannot nest the rows, so the new vouchers are read back
         // by the codes just generated — not by label alone, which an older
         // batch of the same name could share.
-        if (terms.categoryIds.length > 0) {
+        //
+        // A discounted category price is written for every voucher the same
+        // way, each with its own rows: a voucher is its own promotion at
+        // checkout, and its single use is the voucher's `usageLimit` of 1, so
+        // the per-category seat caps are dropped — a seat cap on a code that
+        // can be spent once would only ever be a second, confusing limit.
+        if (terms.categoryIds.length > 0 || terms.categoryPrices.length > 0) {
           const vouchers = await tx.promoCode.findMany({
             where: { organizerId: actor.orgId, code: { in: codes } },
             select: { id: true },
           });
-          await tx.promoCategory.createMany({
-            data: vouchers.flatMap(voucher =>
-              terms.categoryIds.map(categoryId => ({ promoCodeId: voucher.id, categoryId })),
-            ),
-            skipDuplicates: true,
-          });
+          if (terms.categoryIds.length > 0) {
+            await tx.promoCategory.createMany({
+              data: vouchers.flatMap(voucher =>
+                terms.categoryIds.map(categoryId => ({ promoCodeId: voucher.id, categoryId })),
+              ),
+              skipDuplicates: true,
+            });
+          }
+          if (terms.categoryPrices.length > 0) {
+            await tx.promoCategoryPrice.createMany({
+              data: vouchers.flatMap(voucher =>
+                terms.categoryPrices.map(entry => ({
+                  promoCodeId: voucher.id,
+                  categoryId: entry.categoryId,
+                  price: entry.price,
+                  usageLimit: null,
+                })),
+              ),
+              skipDuplicates: true,
+            });
+          }
         }
 
         // One row for the batch, not one per voucher: the organizer made one
@@ -137,6 +158,7 @@ export async function POST(request: Request) {
             batchLabel: label,
             vouchers: rows.count,
             discountType: shared.discountType,
+            ...(terms.categoryPrices.length > 0 ? { categoryPrices: terms.categoryPrices.length } : {}),
             ...auditedTerms(shared, terms.categoryIds),
           },
         });

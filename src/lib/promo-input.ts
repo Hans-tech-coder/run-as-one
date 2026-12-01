@@ -116,6 +116,12 @@ export interface PromoCurrent {
    * A new limit may not go below it, the same rule the seat caps follow.
    */
   usageCount: number;
+  /**
+   * The promotion's own id, so the seats already sold under its price list
+   * are counted from its own rows rather than from every promotion on the
+   * race — two shared codes on one event are two separate caps.
+   */
+  id?: string;
 }
 
 /**
@@ -176,7 +182,7 @@ export async function promoTermsFromInput(
 
   let categoryPrices: PromoCategoryPrice[] = [];
   if (type === DISCOUNT_TYPES.CATEGORY_PRICE) {
-    const priced = await categoryPricesFromInput(input, scopedEventId, automatic);
+    const priced = await categoryPricesFromInput(input, scopedEventId, current?.id);
     if ('problem' in priced) return priced;
     categoryPrices = priced.categoryPrices;
   }
@@ -353,26 +359,28 @@ function runnerLimitFromInput(
  * The price list of a CATEGORY_PRICE promotion, checked against the race it
  * names.
  *
- * Four things have to be true, and each is refused by name rather than
+ * Three things have to be true, and each is refused by name rather than
  * repaired, because every one of them is a number an organizer will publish:
  *
  * 1. **It names one race.** Prices belong to categories and categories belong
  *    to an event, so "all my events" has no list to set. This is the only kind
  *    of promotion that cannot be organizer-wide.
- * 2. **It needs no code.** A price list is the most public thing a promotion
- *    can be — it is drawn straight onto the option a runner is choosing
- *    between — and a struck-through price nobody can claim without a code they
- *    were never given would be the event page lying about what the race costs.
- * 3. **At least one category is repriced.** A promotion that reprices nothing
- *    is a badge on the event page promising a discount of zero.
- * 4. **Every price is below the category's own.** A "discount" that costs more
+ * 2. **At least one category is repriced.** A promotion that reprices nothing
+ *    takes nothing off.
+ * 3. **Every price is below the category's own.** A "discount" that costs more
  *    is a price rise, and the checkout would decline to apply it anyway — so it
  *    is turned away here, where the organizer can still see which one it was.
+ *
+ * Any way of claiming it is allowed (owner, 2026-12-01): automatic, one shared
+ * code, or single-use vouchers. Only an automatic one is drawn on the event
+ * page — `categorySalePrices` skips the rest — so a code-only price is never
+ * advertised to runners who cannot claim it.
  */
 async function categoryPricesFromInput(
   input: PromoInput,
   eventId: string | null,
-  automatic: boolean,
+  /** The promotion being edited, whose own sold seats bound a new cap. */
+  promoId: string | undefined,
 ): Promise<{ categoryPrices: PromoCategoryPrice[] } | { problem: PromoInputError }> {
   if (!eventId) {
     return problem(
@@ -380,13 +388,6 @@ async function categoryPricesFromInput(
       'eventId',
     );
   }
-  if (!automatic) {
-    return problem(
-      'A discounted category price is shown on the event page, so it cannot need a code. Choose Automatic under "How runners get it".',
-      'discountType',
-    );
-  }
-
   // In the event's own order, so when two boxes are wrong the one refused is
   // the one higher up the form.
   const categories = await prisma.category.findMany({
@@ -402,12 +403,15 @@ async function categoryPricesFromInput(
   // not cap a category below the number of runners already holding it — that
   // cap is a promise those people were given, and lowering it under them would
   // make the count read as oversold for ever.
+  // A new promotion has sold nothing yet.
   const sold = new Map<string, number>();
-  const existing = await prisma.promoCategoryPrice.findMany({
-    where: { promo: { eventId } },
-    select: { categoryId: true, usageCount: true },
-  });
-  for (const row of existing) sold.set(row.categoryId, row.usageCount);
+  if (promoId) {
+    const existing = await prisma.promoCategoryPrice.findMany({
+      where: { promoCodeId: promoId },
+      select: { categoryId: true, usageCount: true },
+    });
+    for (const row of existing) sold.set(row.categoryId, row.usageCount);
+  }
 
   const categoryPrices: PromoCategoryPrice[] = [];
   for (const category of categories) {

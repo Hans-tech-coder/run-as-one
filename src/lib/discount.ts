@@ -737,9 +737,18 @@ export function categoryPriceSavings(promo: PromoTerms, order: OrderBasis): numb
     }),
   );
 
+  // The promotion's own cap, on top of the per-category seats. Only a
+  // single-use voucher sets one (a `usageLimit` of 1), and a voucher reprices
+  // one runner — the first on the order in a repriced category — so handing a
+  // group one voucher does not put the whole group at the promotion price.
+  // Null for a shared code and an automatic promotion, whose only caps are
+  // the seats.
+  let promoLeft = runnersLeft(promo) ?? Number.POSITIVE_INFINITY;
+
   return order.runnerCategories.map((runner, index) => {
     const entry = priced.get(runner.categoryId);
     if (!entry) return 0;
+    if (promoLeft <= 0) return 0;
 
     const seats = left.get(runner.categoryId) ?? 0;
     if (seats <= 0) return 0;
@@ -748,6 +757,7 @@ export function categoryPriceSavings(promo: PromoTerms, order: OrderBasis): numb
     if (saving <= 0) return 0;
 
     left.set(runner.categoryId, seats - 1);
+    promoLeft -= 1;
     // Capped at what this runner is actually paying, so a stale row left over
     // from a category whose price has since fallen cannot discount the runner
     // beside them.

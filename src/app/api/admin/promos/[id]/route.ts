@@ -128,10 +128,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       actor.orgId,
       // The runners already counted, so a new runner limit cannot go under
       // them. A batch's limit is fixed at 1 below, so its count is not asked.
-      existing.batchLabel ? undefined : { usageCount: existing.usageCount },
+      existing.batchLabel ? undefined : { usageCount: existing.usageCount, id: existing.id },
     );
     if ('problem' in terms) {
       return NextResponse.json(terms.problem, { status: 400 });
+    }
+    // A voucher is spent once by its own limit of 1, so a batch's price list
+    // carries no per-category seat caps (the form does not draw them).
+    if (existing.batchLabel) {
+      terms.categoryPrices = terms.categoryPrices.map(entry => ({ ...entry, usageLimit: null }));
     }
     // Making a promotion a free entry, or changing the terms of one that is,
     // decides how much of Run As One's admin fee is given away:
@@ -209,32 +214,46 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         data,
       });
 
+      // Every member of the promotion: the one row, or each voucher of a
+      // batch, since a batch's vouchers share their terms.
+      const members = existing.batchLabel
+        ? await tx.promoCode.findMany({
+            where: batchWhere(existing, actor.orgId),
+            select: { id: true },
+          })
+        : [{ id: existing.id }];
+      const memberIds = members.map(member => member.id);
+
       // The price rows are **updated in place, never replaced**. Each carries
       // `usageCount` — how many runners have already taken that price — and
       // deleting the row to write a new one would reset that to zero, which
       // would let a capped early bird be sold all over again. Only the
       // categories the organizer actually cleared are removed.
       //
-      // A batch never reaches here with prices, since CATEGORY_PRICE is
-      // automatic-only, so these are always the one promotion's own rows.
+      // A batch of vouchers holds one set of rows per voucher. Their seat caps
+      // are always null: a voucher is spent once by its own `usageLimit` of 1.
       const keep = terms.categoryPrices.map(entry => entry.categoryId);
       await tx.promoCategoryPrice.deleteMany({
-        where: { promoCodeId: existing.id, categoryId: { notIn: keep } },
+        where: { promoCodeId: { in: memberIds }, categoryId: { notIn: keep } },
       });
 
       for (const entry of terms.categoryPrices) {
-        await tx.promoCategoryPrice.upsert({
-          where: {
-            promoCodeId_categoryId: {
-              promoCodeId: existing.id,
-              categoryId: entry.categoryId,
-            },
-          },
-          // usageCount is absent from both branches on purpose: on create the
-          // column defaults to 0, and on update it is the one thing here that
-          // is not the organizer's to set.
-          create: { ...entry, promoCodeId: existing.id },
-          update: { price: entry.price, usageLimit: entry.usageLimit ?? null },
+        // usageCount is absent from both writes on purpose: on create the
+        // column defaults to 0, and on update it is the one thing here that
+        // is not the organizer's to set.
+        const usageLimit = entry.usageLimit ?? null;
+        await tx.promoCategoryPrice.updateMany({
+          where: { promoCodeId: { in: memberIds }, categoryId: entry.categoryId },
+          data: { price: entry.price, usageLimit },
+        });
+        await tx.promoCategoryPrice.createMany({
+          data: memberIds.map(promoCodeId => ({
+            promoCodeId,
+            categoryId: entry.categoryId,
+            price: entry.price,
+            usageLimit,
+          })),
+          skipDuplicates: true,
         });
       }
 
@@ -243,13 +262,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       // nothing is lost by writing them fresh, and a batch whose vouchers
       // disagreed about who they are for would be two promotions under one
       // name.
-      const members = existing.batchLabel
-        ? await tx.promoCode.findMany({
-            where: batchWhere(existing, actor.orgId),
-            select: { id: true },
-          })
-        : [{ id: existing.id }];
-      const memberIds = members.map(member => member.id);
       await tx.promoCategory.deleteMany({ where: { promoCodeId: { in: memberIds } } });
       if (terms.categoryIds.length > 0) {
         await tx.promoCategory.createMany({
