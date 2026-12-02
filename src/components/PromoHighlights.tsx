@@ -9,6 +9,7 @@ import {
   promoConditions,
   promoStatus,
 } from '@/lib/discount';
+import { unitPrice } from '@/lib/category-group';
 import { formatPesos } from '@/lib/money';
 
 /**
@@ -39,7 +40,7 @@ export default function PromoHighlights({
    * "special price on 2 categories" without saying which two would send them
    * hunting for the difference.
    */
-  categories: { id: string; name: string; price: number }[];
+  categories: { id: string; name: string; price: number; groupSize: number }[];
 }) {
   // Expired, not yet started, fully claimed, or switched off by the
   // organizer. Filtered through `promoStatus` rather than re-expressed here,
@@ -120,7 +121,7 @@ export default function PromoHighlights({
  */
 function repricedBy(
   promo: PromoTerms,
-  categories: { id: string; name: string; price: number }[],
+  categories: { id: string; name: string; price: number; groupSize: number }[],
 ): { id: string; name: string; listPrice: number; salePrice: number }[] {
   if (asDiscountType(promo.discountType) !== DISCOUNT_TYPES.CATEGORY_PRICE) return [];
 
@@ -129,6 +130,13 @@ function repricedBy(
   return categories.flatMap(category => {
     const salePrice = prices.get(category.id);
     if (salePrice === undefined || salePrice >= category.price) return [];
-    return [{ id: category.id, name: category.name, listPrice: category.price, salePrice }];
+    return [
+      {
+        id: category.id,
+        name: category.name,
+        listPrice: unitPrice(category),
+        salePrice: unitPrice({ price: salePrice, groupSize: category.groupSize }),
+      },
+    ];
   });
 }

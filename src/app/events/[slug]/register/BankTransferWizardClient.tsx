@@ -3,21 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ChevronRight,
-  ArrowLeft,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  UploadCloud,
-  FileImage,
-  FileText,
-  X,
-  MapPin,
-  Clock,
-  MessageSquareHeart,
-  Landmark,
-} from "lucide-react";
+import { ChevronRight, ArrowLeft, CheckCircle2, UploadCloud, FileImage, FileText, X, MapPin, Clock, MessageSquareHeart, Landmark } from "lucide-react";
 import LinkPendingIcon from "@/components/ui/LinkPendingIcon";
 import { formatPesos } from "@/lib/money";
 import {
@@ -44,45 +30,19 @@ import {
 import BankDetailsModal from "./BankDetailsModal";
 import PaidToPicker, { paidToFor, paidToMissing } from "./PaidToPicker";
 import SizeGuideModal from "./SizeGuideModal";
-import CategoryPicker from "./CategoryPicker";
-import CommunityPicker from "./CommunityPicker";
 import ConsentWaiver, { SIGNATURE_FIELD_ID } from "./ConsentWaiver";
 import { consentSignatureError } from "@/lib/consent-signature";
-import PhoneField from "./PhoneField";
-import GenderField from "./GenderField";
-import BirthdatePicker from "./BirthdatePicker";
-import GuardianConsent from "./GuardianConsent";
-import { ageOn, needsGuardianConsent } from "@/lib/minor-consent";
 import { resolveConsentWaiver } from "@/lib/consent-waiver";
-import ShirtSizeField from "./ShirtSizeField";
-import {
-  categoryNeedsShirtSize,
-  shouldAskShirtSize,
-  findCategory,
-} from "@/lib/shirt-size";
-import {
-  describePromo,
-  oneRunnerCodeNotice,
-  type PromoTerms,
-} from "@/lib/discount";
+import { type PromoTerms } from "@/lib/discount";
 import {
   FREE_ORDER_SUBMIT_LABEL,
   FREE_ORDER_TOTAL_LABEL,
 } from "@/lib/free-checkout";
 import PromoCodeField from "./PromoCodeField";
 import OrderSummary from "./OrderSummary";
-import RunnerAddOns from "./RunnerAddOns";
-import { droppedAddOnsNotice, useAddOnTotals } from "./useAddOnTotals";
-import { addOnsShownFor, picksAllowedIn, withRaceSizeFilled, type AddOnPick } from "@/lib/add-ons";
+import { useAddOnTotals } from "./useAddOnTotals";
 import StepRail from "@/components/ui/StepRail";
-import FreeSlotOffer from "./FreeSlotOffer";
-import GroupLimitNotice from "./GroupLimitNotice";
-import { MAX_RUNNERS_PER_ORDER, ORDER_SIZE_LIMIT_MESSAGE } from "@/lib/order-size";
 import { communitySlug } from "@/lib/running-community";
-import {
-  isUppercasedRunnerField,
-  upperCaseAsTyped,
-} from "@/lib/text-case";
 import { sellsPackages } from "@/lib/event-type";
 import WizardEventHeader from "./WizardEventHeader";
 import { useAlert } from "@/components/ui/AlertProvider";
@@ -98,11 +58,10 @@ import {
   type RunnerField,
 } from "./validation";
 import { useStepReveal } from "./useStepReveal";
-import RunnerAddressFields, {
-  startingAddress,
-  withResolvedAddresses,
-  withoutRunner,
-} from "./RunnerAddressFields";
+import { withResolvedAddresses } from "./RunnerAddressFields";
+import { blankRunner, useRunners } from "./useRunners";
+import AddRunnerSection from "./AddRunnerSection";
+import RunnerCard from "./RunnerCard";
 import "./RegistrationWizard.css";
 
 /**
@@ -120,45 +79,6 @@ import "./RegistrationWizard.css";
  * Delivery pricing is imported from ./delivery so the two wizards can never
  * disagree about what a tier costs.
  */
-
-interface Participant {
-  id: number;
-  categoryId: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  gender: string;
-  birthdate: string;
-  singletSize: string;
-  emergencyContactName: string;
-  emergencyContactPhone: string;
-  medicalConditions: string;
-  runningCommunity: string;
-  /**
-   * Asked only while this runner is 12 or under on race day, and cleared the
-   * moment they are not (lib/minor-consent.ts, GuardianConsent.tsx).
-   */
-  guardianName: string;
-  guardianRelationship: string;
-  guardianConsent: boolean;
-  /** Home address, required of every runner — lib/runner-address.ts. */
-  addressProvince: string;
-  addressCity: string;
-  addressBarangay: string;
-  addressStreet: string;
-  /** The earlier runner (0-based) whose address this one shares, or null. */
-  addressSameAs: number | null;
-  /** This runner's add-on picks (ADD_ONS_PLAN.md D3), posted as they are. */
-  addOns: AddOnPick[];
-}
-
-/** The guardian answers of a runner who does not owe them. */
-const NO_GUARDIAN = {
-  guardianName: "",
-  guardianRelationship: "",
-  guardianConsent: false,
-} as const;
 
 export default function BankTransferWizardClient({
   event,
@@ -210,26 +130,22 @@ export default function BankTransferWizardClient({
 
   const [step, setStep] = useState(1);
   const { panelRef, headingRef } = useStepReveal(step);
-  const [participants, setParticipants] = useState<Participant[]>([
-    {
-      id: Date.now(),
-      categoryId: initialCategoryId,
-      firstName: "",
-      lastName: "",
-      email: "",
-      phone: "",
-      gender: "",
-      birthdate: "",
-      singletSize: "",
-      emergencyContactName: "",
-      emergencyContactPhone: "",
-      medicalConditions: "",
-      runningCommunity: "",
-      ...NO_GUARDIAN,
-      ...startingAddress(0),
-      addOns: [],
-    },
-  ]);
+  const {
+    participants,
+    addOnNotices,
+    handleParticipantChange,
+    handleAddressChange,
+    handleGuardianChange,
+    handleCategoryChange,
+    handleAddOnsChange,
+    addParticipants,
+    removeParticipant,
+  } = useRunners({
+    event,
+    initial: () => [
+      blankRunner({ id: Date.now(), index: 0, categoryId: initialCategoryId }),
+    ],
+  });
 
   // Logistics state
   // The race's only way to hand over a kit, or null when the runner chooses.
@@ -329,193 +245,6 @@ export default function BankTransferWizardClient({
     );
   };
 
-  // Handlers
-  const handleParticipantChange = (
-    index: number,
-    field: keyof Participant,
-    value: string,
-  ) => {
-    const newParticipants = [...participants];
-    // Names and free-text notes are stored uppercase (lib/text-case.ts), so
-    // they are uppercased here rather than only in the API — the runner should
-    // read back the value the database will actually hold, not discover it on
-    // their confirmation email.
-    newParticipants[index] = {
-      ...newParticipants[index],
-      [field]: isUppercasedRunnerField(field)
-        ? upperCaseAsTyped(value)
-        : value,
-    };
-    // A birthdate that no longer makes this runner 12 or under on race day
-    // retires the guardian panel, and its answers go with it so nothing stale
-    // is submitted.
-    if (field === "birthdate" && !needsGuardianConsent(value, event.date)) {
-      newParticipants[index] = { ...newParticipants[index], ...NO_GUARDIAN };
-    }
-    // A shirt add-on picked before the race size takes that size too.
-    if (field === "singletSize") {
-      newParticipants[index] = {
-        ...newParticipants[index],
-        addOns: withRaceSizeFilled(newParticipants[index].addOns, event.addOns ?? [], value),
-      };
-    }
-    setParticipants(newParticipants);
-  };
-
-  /** The Home Address block: four parts and the "same address as" choice. */
-  const handleAddressChange = (
-    index: number,
-    patch: Partial<
-      Pick<
-        Participant,
-        | "addressProvince"
-        | "addressCity"
-        | "addressBarangay"
-        | "addressStreet"
-        | "addressSameAs"
-      >
-    >,
-  ) => {
-    setParticipants((prev) =>
-      prev.map((p, i) => (i === index ? { ...p, ...patch } : p)),
-    );
-  };
-
-  /** The Parent/Guardian Consent panel's answers — one of them is a boolean. */
-  const handleGuardianChange = (
-    index: number,
-    patch: Partial<
-      Pick<Participant, "guardianName" | "guardianRelationship" | "guardianConsent">
-    >,
-  ) => {
-    setParticipants((prev) =>
-      prev.map((p, i) => (i === index ? { ...p, ...patch } : p)),
-    );
-  };
-
-  /**
-   * Switching category can retire the size question — a band-only package has
-   * nothing to size. Drop any size already typed so a runner who changed their
-   * mind does not ship a stale answer to the registrants export.
-   */
-  const handleCategoryChange = (index: number, categoryId: string) => {
-    const newParticipants = [...participants];
-    const keepSize = categoryNeedsShirtSize(
-      findCategory(event.categories, categoryId),
-    );
-    // Add-ons the new category is not offered go, and the card says which.
-    const { kept, dropped } = picksAllowedIn(
-      newParticipants[index].addOns,
-      event.addOns ?? [],
-      categoryId,
-    );
-    newParticipants[index] = {
-      ...newParticipants[index],
-      categoryId,
-      singletSize: keepSize ? newParticipants[index].singletSize : "",
-      addOns: kept,
-    };
-    setParticipants(newParticipants);
-    const runnerId = newParticipants[index].id;
-    const notice = droppedAddOnsNotice(dropped, sellsPackages(event) ? "package" : "category");
-    setAddOnNotices((prev) => {
-      const next = { ...prev };
-      if (notice) next[runnerId] = notice;
-      else delete next[runnerId];
-      return next;
-    });
-  };
-
-  // Which add-ons a category change took off each runner, by runner id, until
-  // that runner's add-ons are next touched.
-  const [addOnNotices, setAddOnNotices] = useState<Record<number, string>>({});
-  const handleAddOnsChange = (index: number, picks: AddOnPick[]) => {
-    const runnerId = participants[index].id;
-    setParticipants((prev) => prev.map((p, i) => (i === index ? { ...p, addOns: picks } : p)));
-    setAddOnNotices((prev) => {
-      if (!(runnerId in prev)) return prev;
-      const next = { ...prev };
-      delete next[runnerId];
-      return next;
-    });
-  };
-
-  /**
-   * Adds `count` runners in one update.
-   *
-   * Functional rather than spreading the current array, because the group
-   * offer adds more than one at a time and a loop over the captured
-   * `participants` would add exactly one of them — and hand them all the same
-   * `Date.now()` key.
-   *
-   * **Clamped to what a group promotion covers.** "Register 5, get 1 free"
-   * covers six runners on one registration and no more, so a group of seven is
-   * six here and one on a second registration — see `groupLimit` below, which
-   * is declared further down the render but read here at click time. The
-   * button is disabled at the ceiling; this is the same rule again where the
-   * array is actually written, so no path can slip a runner past it.
-   *
-   * **And to one runner while a one-runner code is applied** (`soloCode`):
-   * a free entry or a pacer code is refused on a group, so the free-slot
-   * offer must not slip a second runner in either.
-   *
-   * **And to `MAX_RUNNERS_PER_ORDER`** (lib/order-size.ts), the size the
-   * checkout routes refuse an order above, promotion or not.
-   */
-  const addParticipants = (count: number) => {
-    setParticipants((prev) => {
-      const ceiling = Math.min(
-        groupLimit ?? Infinity,
-        soloCode ? 1 : Infinity,
-        MAX_RUNNERS_PER_ORDER,
-      );
-      const room = ceiling - prev.length;
-      const adding = Math.min(Math.max(1, count), room);
-      if (adding < 1) return prev;
-
-      return [
-        ...prev,
-        ...Array.from({ length: adding }, (_unused, offset) => ({
-          id: Date.now() + offset,
-          // Never copied from runner 1: the category sets the price, the bib
-          // and the singlet, and a family's runners often run different
-          // distances. Left blank, the picker's required check makes each
-          // runner choose instead of inheriting a wrong one unnoticed.
-          categoryId: "",
-          // Carried over: a second runner added to one order is usually a
-          // club-mate. It is a starting value, not a lock — the picker is
-          // editable per runner, and a wrong club costs nothing.
-          runningCommunity: prev[0].runningCommunity || "",
-          firstName: "",
-          lastName: "",
-          email: "",
-          phone: "",
-          gender: "",
-          birthdate: "",
-          singletSize: "",
-          emergencyContactName: "",
-          emergencyContactPhone: "",
-          medicalConditions: "",
-          ...NO_GUARDIAN,
-          ...startingAddress(prev.length + offset),
-          addOns: [],
-        })),
-      ];
-    });
-  };
-
-  // Zero-argument on purpose: it is wired straight to a button's onClick,
-  // which would otherwise pass the click event in as the count.
-  const addParticipant = () => addParticipants(1);
-
-  const removeParticipant = (index: number) => {
-    if (participants.length > 1) {
-      // Anyone sharing the removed runner's address moves back to Runner 1
-      // rather than being left pointing at nobody — see RunnerAddressFields.
-      setParticipants(withoutRunner(participants, index));
-    }
-  };
-
   // The code the runner has applied, or null. Only its *terms* are held: what
   // it is worth is recomputed below on every render, because the order it
   // applies to keeps moving — a fifth runner joins, delivery becomes pickup —
@@ -533,6 +262,17 @@ export default function BankTransferWizardClient({
   // first keystroke (usePriceLock.ts) and sent with the order. Kept into
   // its grace once a deposit slip is picked: that runner has already paid.
   const priceLock = usePriceLock(eventId, proofFile !== null);
+  const pricing = usePromoPricing({
+    event,
+    participants,
+    promo,
+    automaticPromos,
+    adminFeePerRunner,
+    deliveryFee,
+    addOnTotal,
+    lockedAt: priceLock.lockedAt,
+    now: priceLock.now,
+  });
   const {
     sizeUpcharge,
     subtotal,
@@ -546,24 +286,7 @@ export default function BankTransferWizardClient({
     typedApplied,
     promoOutshone,
     freeRunners,
-    groupPromo,
-    groupOffer,
-    groupLimit,
-    atGroupLimit,
-    soloCode,
-    atSoloLimit,
-    atOrderLimit,
-  } = usePromoPricing({
-    event,
-    participants,
-    promo,
-    automaticPromos,
-    adminFeePerRunner,
-    deliveryFee,
-    addOnTotal,
-    lockedAt: priceLock.lockedAt,
-    now: priceLock.now,
-  });
+  } = pricing;
 
   // A bank transfer carries no transaction fee; the add-ons are added at their
   // listed price (D5), as the checkout adds them.
@@ -1079,334 +802,46 @@ export default function BankTransferWizardClient({
             {step === 1 && (
               <div className="step-content relative z-10 animate-fade-in">
                 <p className="text-secondary text-base sm:text-lg mb-6 sm:mb-8">
-                  {sellsPackages(event)
+                  {pricing.coupleOrder
+                    ? "This entry is for one couple. Fill out the details for both runners. To register anyone else, start another order."
+                    : sellsPackages(event)
                     ? "Select a registration package and fill out the details for each runner. You can add multiple runners in one transaction."
                     : "Select a distance category and fill out the details for each runner. You can add multiple runners in one transaction."}
                 </p>
 
                 {participants.map((p, idx) => (
-                  <div
+                  <RunnerCard
                     key={p.id}
-                    className="participant-form-block mb-10 p-6 rounded-panel bg-black/20 border border-white/5 relative"
-                  >
-                    <div className="flex justify-between items-center mb-6 pb-4 border-b border-white/10">
-                      <h3 className="text-2xl font-bold text-white flex items-center gap-2 flex-wrap">
-                        <span className="bg-white/10 w-8 h-8 rounded-control flex items-center justify-center text-sm">
-                          {idx + 1}
-                        </span>
-                        Runner Details
-                        {/* The badge follows the cheapest entry, so it moves
-                            when a runner changes category. That is the rule
-                            being shown, not a decoration. */}
-                        {freeRunners.has(idx) && (
-                          <span className="rounded-chip border border-emerald-400/40 bg-emerald-400/10 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-emerald-300">
-                            Free
-                          </span>
-                        )}
-                      </h3>
-                      {idx > 0 && (
-                        <button
-                          className="text-red-500 hover:text-red-400 hover:bg-red-500/10 px-3 py-1.5 rounded-control flex items-center gap-1 transition-colors text-sm font-bold"
-                          onClick={() => removeParticipant(idx)}
-                        >
-                          <Trash2 size={16} /> Remove
-                        </button>
-                      )}
-                    </div>
-
-                    <CategoryPicker
-                      id={runnerFieldId(idx, "categoryId")}
-                      error={errorFor(idx, "categoryId")}
-                      event={event}
-                      selectedId={p.categoryId}
-                      salePrices={salePrices}
-                      onSelect={categoryId =>
-                        handleCategoryChange(idx, categoryId)
-                      }
-                    />
-
-                    <h4 className="mb-3 text-secondary">
-                      Personal Information
-                    </h4>
-                    <div className="form-grid">
-                      <div className="input-group">
-                        <label htmlFor={runnerFieldId(idx, "firstName")}>
-                          First Name
-                        </label>
-                        <input
-                          {...fieldAria(idx, "firstName")}
-                          type="text"
-                          autoComplete="given-name"
-                          value={p.firstName}
-                          onChange={(e) =>
-                            handleParticipantChange(
-                              idx,
-                              "firstName",
-                              e.target.value,
-                            )
-                          }
-                          placeholder="JUAN"
-                        />
-                        <FieldError
-                          id={`${runnerFieldId(idx, "firstName")}-error`}
-                          message={errorFor(idx, "firstName")}
-                        />
-                      </div>
-                      <div className="input-group">
-                        <label htmlFor={runnerFieldId(idx, "lastName")}>
-                          Last Name
-                        </label>
-                        <input
-                          {...fieldAria(idx, "lastName")}
-                          type="text"
-                          autoComplete="family-name"
-                          value={p.lastName}
-                          onChange={(e) =>
-                            handleParticipantChange(
-                              idx,
-                              "lastName",
-                              e.target.value,
-                            )
-                          }
-                          placeholder="DELA CRUZ"
-                        />
-                        <FieldError
-                          id={`${runnerFieldId(idx, "lastName")}-error`}
-                          message={errorFor(idx, "lastName")}
-                        />
-                      </div>
-                      <div className="input-group">
-                        <label htmlFor={runnerFieldId(idx, "email")}>
-                          Email Address
-                        </label>
-                        <input
-                          {...fieldAria(idx, "email")}
-                          type="email"
-                          value={p.email}
-                          onChange={(e) =>
-                            handleParticipantChange(idx, "email", e.target.value)
-                          }
-                          placeholder="juan@example.com"
-                        />
-                        <FieldError
-                          id={`${runnerFieldId(idx, "email")}-error`}
-                          message={errorFor(idx, "email")}
-                        />
-                      </div>
-                      <PhoneField
-                        label="Mobile Number"
-                        id={runnerFieldId(idx, "phone")}
-                        error={errorFor(idx, "phone")}
-                        value={p.phone}
-                        defaultCountry={defaultCountry}
-                        onChange={(e164) =>
-                          handleParticipantChange(idx, "phone", e164)
-                        }
-                      />
-                      <GenderField
-                        id={runnerFieldId(idx, "gender")}
-                        error={errorFor(idx, "gender")}
-                        value={p.gender}
-                        onChange={(gender) =>
-                          handleParticipantChange(idx, "gender", gender)
-                        }
-                      />
-                      <BirthdatePicker
-                        id={runnerFieldId(idx, "birthdate")}
-                        error={errorFor(idx, "birthdate")}
-                        value={p.birthdate}
-                        onChange={(birthdate) =>
-                          handleParticipantChange(idx, "birthdate", birthdate)
-                        }
-                      />
-                      {needsGuardianConsent(p.birthdate, event.date) && (
-                        <GuardianConsent
-                          runnerIndex={idx}
-                          childName={`${p.firstName} ${p.lastName}`}
-                          age={ageOn(p.birthdate, event.date) ?? 0}
-                          name={p.guardianName}
-                          relationship={p.guardianRelationship}
-                          consent={p.guardianConsent}
-                          onNameChange={(guardianName) =>
-                            handleGuardianChange(idx, { guardianName })
-                          }
-                          onRelationshipChange={(guardianRelationship) =>
-                            handleGuardianChange(idx, { guardianRelationship })
-                          }
-                          onConsentChange={(guardianConsent) =>
-                            handleGuardianChange(idx, { guardianConsent })
-                          }
-                          errorFor={(field) => errorFor(idx, field)}
-                        />
-                      )}
-                      {shouldAskShirtSize(
-                        event.categories,
-                        p.categoryId,
-                      ) && (
-                        <ShirtSizeField
-                          id={runnerFieldId(idx, "singletSize")}
-                          error={errorFor(idx, "singletSize")}
-                          value={p.singletSize}
-                          upcharge={shirtSizeUpcharge}
-                          onChange={(size) =>
-                            handleParticipantChange(idx, "singletSize", size)
-                          }
-                          onOpenSizeGuide={() => setShowSizeGuideModal(true)}
-                          showMeasurements={!event.sizeChartImageUrl}
-                        />
-                      )}
-
-                      <CommunityPicker
-                        value={p.runningCommunity}
-                        options={communityOptions}
-                        onChange={(name) =>
-                          handleParticipantChange(
-                            idx,
-                            "runningCommunity",
-                            name,
-                          )
-                        }
-                        onAdd={rememberCommunity}
-                      />
-                    </div>
-
-                    <RunnerAddOns
-                      index={idx}
-                      addOns={addOnsShownFor(event.addOns ?? [], p.categoryId)}
-                      picks={p.addOns}
-                      raceShirtSize={p.singletSize}
-                      error={errorFor(idx, "addOns")}
-                      notice={addOnNotices[p.id]}
-                      onChange={(picks) => handleAddOnsChange(idx, picks)}
-                    />
-
-                    <RunnerAddressFields
-                      index={idx}
-                      runners={participants}
-                      errors={showErrors ? (runnerErrors[idx] ?? {}) : {}}
-                      onChange={(patch) => handleAddressChange(idx, patch)}
-                    />
-
-                    <h4 className="mt-6 mb-3 text-secondary">
-                      Health &amp; Emergency Info
-                    </h4>
-                    <div className="form-grid">
-                      <div className="input-group">
-                        <label
-                          htmlFor={runnerFieldId(idx, "emergencyContactName")}
-                        >
-                          Emergency Contact Name
-                        </label>
-                        <input
-                          {...fieldAria(idx, "emergencyContactName")}
-                          type="text"
-                          // Its own autofill section, so a saved profile never pours the
-                          // contact's name into the runner's, or the runner's into this.
-                          autoComplete="section-emergency name"
-                          value={p.emergencyContactName}
-                          onChange={(e) =>
-                            handleParticipantChange(
-                              idx,
-                              "emergencyContactName",
-                              e.target.value,
-                            )
-                          }
-                          placeholder="MARIA DELA CRUZ"
-                        />
-                        <FieldError
-                          id={`${runnerFieldId(idx, "emergencyContactName")}-error`}
-                          message={errorFor(idx, "emergencyContactName")}
-                        />
-                      </div>
-                      <PhoneField
-                        label="Emergency Contact No."
-                        autoComplete="section-emergency tel-national"
-                        id={runnerFieldId(idx, "emergencyContactPhone")}
-                        error={errorFor(idx, "emergencyContactPhone")}
-                        value={p.emergencyContactPhone}
-                        defaultCountry={defaultCountry}
-                        onChange={(e164) =>
-                          handleParticipantChange(
-                            idx,
-                            "emergencyContactPhone",
-                            e164,
-                          )
-                        }
-                      />
-                      <div className="input-group full-width">
-                        <label>Medical Conditions (Optional)</label>
-                        <textarea
-                          value={p.medicalConditions}
-                          onChange={(e) =>
-                            handleParticipantChange(
-                              idx,
-                              "medicalConditions",
-                              e.target.value,
-                            )
-                          }
-                          placeholder="e.g. ASTHMA, ALLERGIES (Leave blank if none)"
-                        ></textarea>
-                      </div>
-                    </div>
-                  </div>
+                    event={event}
+                    index={idx}
+                    runner={p}
+                    runners={participants}
+                    isFree={freeRunners.has(idx)}
+                    salePrices={salePrices}
+                    shirtSizeUpcharge={shirtSizeUpcharge}
+                    defaultCountry={defaultCountry}
+                    communityOptions={communityOptions}
+                    addressErrors={showErrors ? (runnerErrors[idx] ?? {}) : {}}
+                    errorFor={errorFor}
+                    fieldAria={fieldAria}
+                    onRemove={removeParticipant}
+                    onCategoryChange={handleCategoryChange}
+                    onChange={handleParticipantChange}
+                    onGuardianChange={handleGuardianChange}
+                    onAddressChange={handleAddressChange}
+                    onAddCommunity={rememberCommunity}
+                    onOpenSizeGuide={() => setShowSizeGuideModal(true)}
+                    addOns={event.addOns ?? []}
+                    addOnNotice={addOnNotices[p.id]}
+                    onAddOnsChange={handleAddOnsChange}
+                  />
                 ))}
 
-                {groupOffer && !atSoloLimit && (
-                  <FreeSlotOffer
-                    needed={groupOffer.needed}
-                    free={groupOffer.free}
-                    onAdd={() => addParticipants(groupOffer.needed)}
-                  />
-                )}
-
-                {/* The other end of that offer: the group is whole, the button
-                    below is disabled, and this is the reason why. */}
-                {atGroupLimit && groupPromo && groupLimit !== null && (
-                  <GroupLimitNotice
-                    id="group-limit-notice"
-                    runners={participants.length}
-                    limit={groupLimit}
-                    free={groupPromo.getQuantity ?? 0}
-                    label={describePromo(groupPromo)}
-                  />
-                )}
-
-                {atSoloLimit && soloCode && (
-                  <p
-                    id="solo-limit-notice"
-                    role="status"
-                    className="mt-4 m-0 rounded-panel border border-white/10 bg-white/5 p-5 text-sm leading-relaxed text-secondary"
-                  >
-                    {oneRunnerCodeNotice(soloCode)}
-                  </p>
-                )}
-
-                {atOrderLimit && (
-                  <p
-                    id="order-limit-notice"
-                    role="status"
-                    className="mt-4 m-0 rounded-panel border border-white/10 bg-white/5 p-5 text-sm leading-relaxed text-secondary"
-                  >
-                    {ORDER_SIZE_LIMIT_MESSAGE}
-                  </p>
-                )}
-
-                <button
-                  className="w-full mt-4 flex items-center justify-center gap-2 border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/30 text-white font-bold py-4 rounded-control transition-all disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-white/10 disabled:hover:bg-white/5"
-                  onClick={addParticipant}
-                  disabled={atGroupLimit || atSoloLimit || atOrderLimit}
-                  aria-describedby={
-                    atGroupLimit
-                      ? "group-limit-notice"
-                      : atSoloLimit
-                        ? "solo-limit-notice"
-                        : atOrderLimit
-                        ? "order-limit-notice"
-                        : undefined
-                  }
-                >
-                  <Plus size={20} /> Add Another Runner
-                </button>
+                <AddRunnerSection
+                  runners={participants.length}
+                  pricing={pricing}
+                  onAdd={(count) => addParticipants(count, pricing)}
+                />
 
                 <div className="form-actions mt-10 flex justify-end">
                   <button

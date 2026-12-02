@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Check, CheckCircle2 } from 'lucide-react';
 import CategoryPrice from '@/components/CategoryPrice';
+import { unitPrice } from '@/lib/category-group';
 import { CategorySalePrice } from '@/lib/discount';
 
 /**
@@ -105,7 +106,7 @@ export default function PosterLightbox({
           </div>
           <div className="ml-auto shrink-0">
             <CategoryPrice
-              price={category.price}
+              price={unitPrice(category)}
               sale={sale}
               dimmed={isFull}
               className="text-lg font-bold text-accent-orange shrink-0"

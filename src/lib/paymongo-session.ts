@@ -1,4 +1,5 @@
 import { addOnLineLabel } from '@/lib/add-ons';
+import { coupleOf } from '@/lib/category-group';
 import { paymongoPaymentType } from '@/lib/registration-codes';
 import { runnerPrices } from '@/lib/shirt-size';
 
@@ -39,6 +40,9 @@ export type PaymongoOrder = {
    *  their own large-size upcharge (`runnerPrices`, lib/shirt-size.ts) — in
    *  runner order. */
   runners: { categoryName: string; price: number }[];
+  /** The couple category this order is, whose two runners bill as one line
+   *  (docs/plans/COUPLE_CATEGORY_PLAN.md), or null/absent for solo. */
+  coupleName?: string | null;
   /**
    * Every add-on line on the order (ADD_ONS_PLAN.md), with the runner it
    * belongs to. Billed as lines of their own after the entries, even when the
@@ -67,6 +71,8 @@ export type PaymongoOrder = {
  */
 export function paymongoLineItems(order: PaymongoOrder): LineItem[] {
   const lineItems: LineItem[] = [];
+  const count = order.runners.length;
+  const who = order.coupleName ? `Couple (${order.coupleName})` : `${count} runner${count === 1 ? '' : 's'}`;
 
   // Add runners.
   //
@@ -87,18 +93,21 @@ export function paymongoLineItems(order: PaymongoOrder): LineItem[] {
     // whole charge.
     const goodsAfterDiscount = order.subtotalCents - order.discountAmount;
     if (goodsAfterDiscount > 0) {
-      const count = order.runners.length;
       lineItems.push({
         currency: 'PHP',
         amount: goodsAfterDiscount,
-        name: `Registration — ${count} runner${count === 1 ? '' : 's'} (${order.promoCode} applied)`,
+        name: `Registration — ${who} (${order.promoCode} applied)`,
         quantity: 1,
       });
     }
   } else if (order.runners.reduce((sum, runner) => sum + runner.price, 0) === order.subtotalCents) {
     // Each runner at their own price, upcharge included, so the lines add up
-    // to the subtotal and PayMongo charges the order's total.
-    order.runners.forEach((runner, index) => {
+    // to the subtotal and PayMongo charges the order's total. A couple is one
+    // price for two people, so it is one line: two at half price would be
+    // figures nobody was quoted.
+    if (order.coupleName) {
+      lineItems.push({ currency: 'PHP', amount: order.subtotalCents, name: who, quantity: 1 });
+    } else order.runners.forEach((runner, index) => {
       lineItems.push({
         currency: 'PHP',
         amount: runner.price,
@@ -110,11 +119,10 @@ export function paymongoLineItems(order: PaymongoOrder): LineItem[] {
     // The runners no longer price out to the stored subtotal — a category
     // repriced since the order was placed, rebuilt on the resume path. The
     // order's own figure is what is owed, so it is billed as one line.
-    const count = order.runners.length;
     lineItems.push({
       currency: 'PHP',
       amount: order.subtotalCents,
-      name: `Registration — ${count} runner${count === 1 ? '' : 's'}`,
+      name: `Registration — ${who}`,
       quantity: 1,
     });
   }
@@ -189,6 +197,7 @@ export function paymongoOrderFromRegistration(order: StoredOrder): PaymongoOrder
     customerName: order.customerName,
     customerEmail: order.customerEmail,
     runners: order.runners.map((r, i) => ({ categoryName: r.category.name, price: prices[i] })),
+    coupleName: coupleOf(order.runners.map(r => r.category))?.name ?? null,
     // From the stored lines, never the items: an add-on repriced or deleted
     // since the order was placed still bills what this order was sold at.
     addOns: order.runners.flatMap((r, i) => (r.addOns ?? []).map(line => ({ ...line, runnerNo: r.runnerNo ?? i + 1 }))),

@@ -8,6 +8,7 @@ import { eventByParam } from './event-slug';
 import { publishedEvents } from './event-visibility';
 import { CATEGORY_ORDER } from './category-order';
 import { shownToRunners } from './bib-medal';
+import { unitPrice } from './category-group';
 import { toPesos } from './money';
 import { VIRTUAL_RUN_WHERE, isVirtual } from './event-format';
 import { formatEventDay, formatEventInstantShort, formatEventRange, formatEventTime } from './event-schedule';
@@ -252,7 +253,7 @@ export async function eventPageMetadata(
       client: { select: { ...EVENT_SITE_CLIENT.select, name: true } },
       categories: {
         orderBy: CATEGORY_ORDER,
-        select: { distance: true, price: true, closed: true, bibMedalOfId: true, opensAt: true },
+        select: { distance: true, price: true, groupSize: true, closed: true, bibMedalOfId: true, opensAt: true },
       },
     },
   });
@@ -307,9 +308,9 @@ export async function eventPageMetadata(
 }
 
 /** "5K / 10K / 21K" and "From ₱800" — the distances on offer and the lowest price. */
-function offerFacts(categories: { distance: string; price: number }[]): string[] {
+function offerFacts(categories: { distance: string; price: number; groupSize: number }[]): string[] {
   const distances = [...new Set(categories.map(category => category.distance.trim()).filter(Boolean))];
-  const prices = categories.map(category => category.price);
+  const prices = categories.map(unitPrice);
   const lowest = prices.length ? Math.min(...prices) : null;
   const price =
     lowest == null

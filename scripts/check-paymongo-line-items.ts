@@ -211,5 +211,71 @@ check(
   [30_000],
 );
 
+// ── A couple: one line at the couple price, upcharge inside it ──────────────
+const COUPLE = { id: 'cat-3kc', name: '3K COUPLE', price: 85_050, groupSize: 2, inclusions: ['Event Shirt'] };
+const pair = [
+  { categoryId: COUPLE.id, singletSize: '4XL' },
+  { categoryId: COUPLE.id, singletSize: 'M' },
+];
+const pairPrices = runnerPrices(pair, [COUPLE], UPCHARGE);
+const pairSubtotal = subtotalWithUpcharge(pair, [COUPLE], UPCHARGE);
+const pairFee = platformFeeAfterDiscount(ADMIN_FEE, 2, null);
+const pairChargeable = chargeableTotal({ subtotal: pairSubtotal, deliveryFee: 0, platformFee: pairFee, discountAmount: 0 });
+const pairTransaction = transactionFeeFor(pairChargeable, 'QRPH');
+const pairOrder: PaymongoOrder = {
+  ...order,
+  amountCents: pairChargeable + pairTransaction,
+  runners: pairPrices.map(price => ({ categoryName: COUPLE.name, price })),
+  coupleName: COUPLE.name,
+  subtotalCents: pairSubtotal,
+  platformFeeCents: pairFee,
+  transactionFeeCents: pairTransaction,
+};
+const PAIR_LINES = [
+  ['Couple (3K COUPLE)', 170_100 + UPCHARGE],
+  ['Admin Fee', ADMIN_FEE * 2],
+  ['Transaction Fee', pairTransaction],
+];
+const named = (lines: { name: string; amount: number }[]) => lines.map(line => [line.name, line.amount]);
+check('couple: one entry line and one Admin Fee line', named(paymongoLineItems(pairOrder)), PAIR_LINES);
+check('couple: line items sum to totalAmount', sum(paymongoLineItems(pairOrder)), pairChargeable + pairTransaction);
+
+const storedPair = {
+  ...stored,
+  totalAmount: pairChargeable + pairTransaction,
+  subtotal: pairSubtotal,
+  platformFee: pairFee,
+  transactionFee: pairTransaction,
+  runners: pair.map(p => ({ ...p, category: COUPLE })),
+};
+check('couple, resume: the same lines', named(paymongoLineItems(paymongoOrderFromRegistration(storedPair))), PAIR_LINES);
+const repricedPair = paymongoLineItems(
+  paymongoOrderFromRegistration({
+    ...storedPair,
+    runners: pair.map(p => ({ ...p, category: { ...COUPLE, price: 90_000 } })),
+  }),
+);
+check('couple, repriced since: the stored subtotal as one line', named(repricedPair)[0], ['Registration — Couple (3K COUPLE)', pairSubtotal]);
+
+const pairOff = 10_001;
+const discountedPair = chargeableTotal({ subtotal: pairSubtotal, deliveryFee: 0, platformFee: pairFee, discountAmount: pairOff });
+const discountedPairFee = transactionFeeFor(discountedPair, 'QRPH');
+const discountedPairItems = paymongoLineItems({
+  ...pairOrder,
+  amountCents: discountedPair + discountedPairFee,
+  discountAmount: pairOff,
+  promoCode: 'VALENTINE',
+  transactionFeeCents: discountedPairFee,
+});
+check('couple, discounted: one line, odd centavo and all', named(discountedPairItems)[0], [
+  'Registration — Couple (3K COUPLE) (VALENTINE applied)',
+  pairSubtotal - pairOff,
+]);
+check('couple, discounted: line items sum to totalAmount', sum(discountedPairItems), discountedPair + discountedPairFee);
+const pairAddOns = paymongoLineItems({ ...pairOrder, addOns: [{ ...SHIRT, runnerNo: 2 }] });
+check('couple: an add-on keeps its own line and runner', pairAddOns[1], {
+  currency: 'PHP', amount: 35_000, name: 'Runner 2 · COMMEMORATIVE SHIRT (M) × 1', quantity: 1,
+});
+
 console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

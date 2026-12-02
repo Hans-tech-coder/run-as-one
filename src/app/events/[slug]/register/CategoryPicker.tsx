@@ -4,6 +4,7 @@ import React, { useId, useState } from 'react';
 import { CheckCircle2, Maximize2 } from 'lucide-react';
 import CategoryPrice from '@/components/CategoryPrice';
 import { CategorySalePrice } from '@/lib/discount';
+import { COUPLE_PRICE_LABEL, entriesLeftLabel, groupSizeOf, isCouple, unitPrice } from '@/lib/category-group';
 import { sellsPackages } from '@/lib/event-type';
 import PosterLightbox from './PosterLightbox';
 import FieldError from '@/components/ui/FieldError';
@@ -220,6 +221,11 @@ export default function CategoryPicker({
                           {cat.distance}
                         </span>
                       )}
+                      {isCouple(cat) && (
+                        <span className="shrink-0 text-xs font-semibold text-secondary bg-white/10 px-2.5 py-0.5 rounded-chip uppercase tracking-wide">
+                          {COUPLE_PRICE_LABEL}
+                        </span>
+                      )}
                       {/* Same chip shape as the distance, so the row gains a
                           fact rather than a new kind of ornament. */}
                       {isFull && (
@@ -229,13 +235,13 @@ export default function CategoryPicker({
                       )}
                       {slotsLeft !== null && (
                         <span className="shrink-0 text-xs font-bold text-accent-orange bg-accent-orange/15 px-2.5 py-0.5 rounded-chip uppercase tracking-wide">
-                          {slotsLeft} Slot{slotsLeft === 1 ? '' : 's'} Left
+                          {entriesLeftLabel(slotsLeft, groupSizeOf(cat))}
                         </span>
                       )}
                     </span>
                     <span className="ml-auto sm:ml-0 sm:[grid-area:price] sm:justify-self-end">
                       <CategoryPrice
-                        price={cat.price}
+                        price={unitPrice(cat)}
                         sale={salePrices?.get(cat.id)}
                         dimmed={isFull}
                         stacked

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, CalendarClock, Lock, PauseCircle, Users } from 'lucide-react';
 import CategoryPrice from '@/components/CategoryPrice';
+import { COUPLE_PRICE_LABEL, entriesLeftLabel, groupSizeOf, isCouple, unitPrice } from '@/lib/category-group';
 import LinkPendingIcon from '@/components/ui/LinkPendingIcon';
 import { sellsPackages } from '@/lib/event-type';
 import { formatEventInstant } from '@/lib/event-schedule';
@@ -32,6 +33,7 @@ type SidebarCategory = {
   slug?: string | null;
   distance: string | null;
   price: number;
+  groupSize: number;
   isFull: boolean;
   isLastCall: boolean;
   slotsLeft: number | null;
@@ -85,16 +87,17 @@ export function EventSidebar({
                     {/* A full 10K says nothing about the 5K beside it, so it is
                         this row that carries the news. */}
                     {cat.isFull && <span className="site-chip">Full</span>}
-                    {cat.isLastCall && (
+                    {isCouple(cat) && <span className="site-chip">{COUPLE_PRICE_LABEL}</span>}
+                    {cat.isLastCall && cat.slotsLeft !== null && (
                       <span className="site-chip text-site-accent">
-                        {cat.slotsLeft} Slot{cat.slotsLeft === 1 ? '' : 's'} Left
+                        {entriesLeftLabel(cat.slotsLeft, groupSizeOf(cat))}
                       </span>
                     )}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   <CategoryPrice
-                    price={cat.price}
+                    price={unitPrice(cat)}
                     sale={salePrices.get(cat.id)}
                     dimmed={cat.isFull}
                     stacked

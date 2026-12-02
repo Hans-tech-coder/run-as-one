@@ -1,10 +1,12 @@
 "use client";
 
 import React from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2, Users } from "lucide-react";
 import FieldError from "@/components/ui/FieldError";
 import { ageOn, needsGuardianConsent } from "@/lib/minor-consent";
 import { shouldAskShirtSize } from "@/lib/shirt-size";
+import { isCouple } from "@/lib/category-group";
+import { sellsPackages } from "@/lib/event-type";
 import { addOnsShownFor, type AddOnPick, type PublicAddOn } from "@/lib/add-ons";
 import CategoryPicker from "./CategoryPicker";
 import CommunityPicker from "./CommunityPicker";
@@ -18,7 +20,7 @@ import RunnerAddOns from "./RunnerAddOns";
 import { runnerFieldId, type RunnerErrors, type RunnerField } from "./validation";
 
 /**
- * One runner's card on step 1 of the online wizard: the category or package
+ * One runner's card on step 1 of both wizards: the category or package
  * picker, personal details, shirt size, running club, add-ons, home address
  * and the health and emergency block.
  *
@@ -138,6 +140,10 @@ export default function RunnerCard({
   addOnNotice?: string;
   onAddOnsChange?: (index: number, picks: AddOnPick[]) => void;
 }) {
+  const own = event.categories.find((c) => c.id === runner.categoryId);
+  // The couple category this runner is in, or null for a solo one.
+  const couple = isCouple(own) ? own : null;
+
   return (
     <div
       className="participant-form-block mb-10 p-6 rounded-panel bg-black/20 border border-white/5 relative"
@@ -157,7 +163,7 @@ export default function RunnerCard({
             </span>
           )}
         </h3>
-        {index > 0 && (
+        {index > 0 && !couple && (
           <button
             className="text-red-500 hover:text-red-400 hover:bg-red-500/10 px-3 py-1.5 rounded-control flex items-center gap-1 transition-colors text-sm font-bold"
             onClick={() => onRemove(index)}
@@ -167,16 +173,37 @@ export default function RunnerCard({
         )}
       </div>
 
-      <CategoryPicker
-        id={runnerFieldId(index, "categoryId")}
-        error={errorFor(index, "categoryId")}
-        event={event}
-        selectedId={runner.categoryId}
-        salePrices={salePrices}
-        onSelect={categoryId =>
-          onCategoryChange(index, categoryId)
-        }
-      />
+      {/* Runner 2 of a couple has nothing to pick: Runner 1's choice is the
+          couple's, and a picker here could only take the pair apart. */}
+      {couple && index > 0 ? (
+        <div className="mb-8">
+          <h4 className="mb-3 text-secondary text-sm font-bold uppercase tracking-wider">
+            {sellsPackages(event) ? "Your Package" : "Your Category"}
+          </h4>
+          <div className="flex items-start gap-3 rounded-panel border border-accent-orange/40 bg-accent-orange/10 p-4">
+            <Users size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-accent-orange" />
+            <div className="min-w-0">
+              <p className="m-0 break-words text-base font-bold uppercase leading-tight tracking-wide text-white sm:text-lg">
+                {couple.name}
+              </p>
+              <p className="m-0 mt-1 text-sm leading-relaxed text-secondary">
+                Runner 2 of the couple. The price on Runner 1 covers both of you.
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <CategoryPicker
+          id={runnerFieldId(index, "categoryId")}
+          error={errorFor(index, "categoryId")}
+          event={event}
+          selectedId={runner.categoryId}
+          salePrices={salePrices}
+          onSelect={categoryId =>
+            onCategoryChange(index, categoryId)
+          }
+        />
+      )}
 
       <h4 className="mb-3 text-secondary">
         Personal Information

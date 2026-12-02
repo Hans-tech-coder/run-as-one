@@ -1,4 +1,6 @@
 import {
+  coupleOf,
+  entriesLeftLabel,
   isCouple,
   participantGroupError,
   perRunnerPrice,
@@ -170,6 +172,19 @@ check('one seat left: neither runner', applyPromo(sale(10, 9), pair), null);
 check('one seat left: named', /only 1 place left/.test(error(sale(10, 9)) ?? ''), true);
 check('one seat left: not shown on sale', categorySalePrices([sale(10, 9)], categories).size, 0);
 check('two seats left: shown on sale', categorySalePrices([sale(10, 8)], categories).size, 1);
+check(
+  'the public sale price is the couple price, and seats left are couples',
+  (() => {
+    const shown = categorySalePrices([sale(10, 5)], categories).get('c10');
+    return [shown?.listPrice, shown?.salePrice, shown?.remaining];
+  })(),
+  [180_000, 160_000, 2],
+);
+check('left label: couples', [entriesLeftLabel(6, 2), entriesLeftLabel(2, 2), entriesLeftLabel(1, 1)], ['3 Couples Left', '1 Couple Left', '1 Slot Left']);
+const C10 = { id: 'c10', groupSize: 2 };
+check('the order is one couple line', coupleOf([C10, C10])?.id, 'c10');
+check('one partner, or two categories, is not', [coupleOf([C10]), coupleOf([C10, { id: 'c5', groupSize: 2 }]), coupleOf([C10, null])], [null, null, null]);
+check('two solo runners are not a couple', coupleOf([{ id: 's10', groupSize: 1 }, { id: 's10', groupSize: 1 }]), null);
 check('sale voucher refused on a couple', /single-use voucher/.test(error(sale(null, 0, { usageLimit: 1, automatic: false })) ?? ''), true);
 check('sale on another category takes nothing off', /takes nothing off/.test(error(sale(10, 9), basis({ categoryId: 'c5' }, { categoryId: 'c5' })) ?? ''), true);
 

@@ -34,6 +34,7 @@
 import { isVirtual } from './event-format';
 import { EVENT_UTC_OFFSET, isCalendarDay } from './event-schedule';
 import { registerPath } from './event-slug';
+import { unitPrice } from './category-group';
 import { toPesos } from './money';
 import { venueMapUrl } from './venue-map';
 import { parseInline, parseRichText } from './rich-text';
@@ -57,7 +58,7 @@ export interface StructuredEvent {
   registrationClosesAt: Date | string | null;
   client: (SiteClientRef & { name: string }) | null;
   /** Already narrowed to what runners are shown, with slot counts. */
-  categories: { id: string; name: string; price: number; isFull: boolean }[];
+  categories: { id: string; name: string; price: number; groupSize: number; isFull: boolean }[];
 }
 
 const TIME = /^\d{2}:\d{2}$/;
@@ -138,7 +139,7 @@ export function eventJsonLd(
     present({
       '@type': 'Offer',
       name: category.name,
-      price: toPesos(salePrices.get(category.id)?.salePrice ?? category.price),
+      price: toPesos(salePrices.get(category.id)?.salePrice ?? unitPrice(category)),
       priceCurrency: 'PHP',
       availability:
         selling && !category.isFull ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',

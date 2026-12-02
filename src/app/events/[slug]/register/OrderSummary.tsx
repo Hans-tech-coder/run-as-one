@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { coupleOf, unitPrice } from "@/lib/category-group";
 import { formatPesos } from "@/lib/money";
 import { chargedRunnerPrice, type AppliedDiscount } from "@/lib/discount";
 import { discountParts } from "@/lib/promo-winner";
@@ -13,7 +14,8 @@ import type { PriceCountdown, PriceNotice } from "./usePriceLock";
  * One component so the PayMongo and bank-transfer wizards cannot disagree
  * about how a price reads. Each runner is one row — who, which distance, what
  * they pay — with the list price struck underneath only when it differs, so
- * the column of bold numbers on the right is the column that adds up.
+ * the column of bold numbers on the right is the column that adds up. A couple
+ * is one row at the couple price.
  *
  * It also carries the price lock's countdown, under the promotion it is about,
  * and the notice when a renewal moved the total (usePriceLock.ts): the summary
@@ -36,7 +38,7 @@ export default function OrderSummary({
   onDismissPriceNotice,
   children,
 }: {
-  categories: { id: string; name: string; price: number }[];
+  categories: { id: string; name: string; price: number; groupSize: number }[];
   participants: { id: number | string; categoryId: string }[];
   discount: AppliedDiscount | null | undefined;
   sizeUpcharge: number;
@@ -65,6 +67,12 @@ export default function OrderSummary({
 }) {
   const parts = discountParts(discount);
   const freeRunners = new Set(parts.flatMap((part) => part.freeRunners));
+  // One price for two people is one line: each runner's half is the arithmetic
+  // underneath, not a price anybody was quoted.
+  const couple = coupleOf(participants.map((p) => categories.find((c) => c.id === p.categoryId)));
+  const coupleCharged = couple
+    ? participants.reduce((sum, _p, idx) => sum + chargedRunnerPrice(discount, idx, couple.price), 0)
+    : 0;
 
   return (
     <div className="order-summary mt-6 bg-black/40 rounded-panel p-4 sm:p-6 border border-white/5">
@@ -73,7 +81,23 @@ export default function OrderSummary({
       </h4>
 
       <div className="flex flex-col gap-3">
-        {participants.map((p, idx) => {
+        {couple && (
+          <div className="flex justify-between items-start gap-3 text-sm">
+            <div className="min-w-0">
+              <div className="text-white">Couple (2 Runners)</div>
+              <div className="text-xs text-secondary truncate">{couple.name}</div>
+            </div>
+            <div className="text-right whitespace-nowrap">
+              <div className="font-semibold text-white">₱{formatPesos(coupleCharged)}</div>
+              {coupleCharged < unitPrice(couple) && (
+                <div className="text-xs text-secondary line-through">
+                  ₱{formatPesos(unitPrice(couple))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        {!couple && participants.map((p, idx) => {
           const cat = categories.find((c) => c.id === p.categoryId);
           // A sale is a price, not a deduction (AppliedDiscount.pricedIn in
           // lib/discount.ts): the runner's line already says what they pay.

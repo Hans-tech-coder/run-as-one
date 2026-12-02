@@ -57,6 +57,27 @@ export function unitsLeft(slotsLeft: number | null, groupSize: number): number |
   return slotsLeft === null ? null : Math.floor(slotsLeft / groupSize);
 }
 
+/** What stands beside a couple's price on a public list: it buys two entries. */
+export const COUPLE_PRICE_LABEL = 'For 2 Runners';
+
+/** "3 Slots Left", or "3 Couples Left" for a category entered in pairs. */
+export function entriesLeftLabel(slotsLeft: number, groupSize: number): string {
+  const units = unitsLeft(slotsLeft, groupSize) ?? 0;
+  const noun = groupSize === COUPLE_GROUP_SIZE ? 'Couple' : 'Slot';
+  return `${units} ${noun}${units === 1 ? '' : 's'} Left`;
+}
+
+/**
+ * The couple category an order is in, or null for a solo order. The order is
+ * the pair, so this is also the answer to "does this order print as one line".
+ * Two runners, not one: an order left with one partner prints as it stands.
+ */
+export function coupleOf<T extends Grouped & { id: string }>(categories: readonly (T | null | undefined)[]): T | null {
+  const [first] = categories;
+  if (!first || categories.length !== COUPLE_GROUP_SIZE) return null;
+  return isCouple(first) && categories.every(category => category?.id === first.id) ? first : null;
+}
+
 /**
  * Why these runners cannot be one order, or undefined. Any couple category on
  * the order makes the whole order that couple: exactly two runners, both in it.

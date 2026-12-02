@@ -3,7 +3,7 @@
 // safe for the wizards to import — see the note below.
 import { today } from '@/lib/event-schedule';
 import { formatPesos } from '@/lib/money';
-import { groupSizeOf } from '@/lib/category-group';
+import { groupSizeOf, unitPrice, unitsLeft } from '@/lib/category-group';
 // What a couple order changes. It imports only types back from here.
 import {
   coupleCapError,
@@ -1167,14 +1167,18 @@ export function promoConditions(promo: PromoTerms): string[] {
  * lower one to show beside it.
  */
 export interface CategorySalePrice {
-  /** `Category.price` — the number that gets struck through. */
+  /**
+   * The number that gets struck through: one entry at list, so a couple's is
+   * the couple price (`unitPrice`, category-group.ts), never half of it.
+   */
   listPrice: number;
-  /** What the runner actually pays for this option. Always below listPrice. */
+  /** What one entry actually costs, both runners for a couple. Always below listPrice. */
   salePrice: number;
   /** The promotion doing it, by name, so a page can credit it. */
   promoName: string;
   /**
-   * Seats left at this price, or null when the promotion set no cap.
+   * Entries left at this price (couples, for a couple), or null when the
+   * promotion set no cap.
    *
    * Always above zero — a category with none left is not on sale, so it never
    * reaches this map at all. What the "8 left at this price" chip counts.
@@ -1226,16 +1230,20 @@ export function categorySalePrices(
       // because a price nobody can still get is not a price.
       // Nor is one left to a couple, which takes two or none.
       const remaining = categoryPriceRemaining(entry);
-      if (remaining !== null && remaining < (groupSizes.get(entry.categoryId) ?? 1)) continue;
+      const groupSize = groupSizes.get(entry.categoryId) ?? 1;
+      if (remaining !== null && remaining < groupSize) continue;
 
+      // Compared and stored per runner, shown per entry: these are the only
+      // figures here a person reads.
+      const salePrice = unitPrice({ price: entry.price, groupSize });
       const existing = sale.get(entry.categoryId);
-      if (existing && existing.salePrice <= entry.price) continue;
+      if (existing && existing.salePrice <= salePrice) continue;
 
       sale.set(entry.categoryId, {
-        listPrice,
-        salePrice: entry.price,
+        listPrice: unitPrice({ price: listPrice, groupSize }),
+        salePrice,
         promoName: promo.code,
-        remaining,
+        remaining: unitsLeft(remaining, groupSize),
       });
     }
   }

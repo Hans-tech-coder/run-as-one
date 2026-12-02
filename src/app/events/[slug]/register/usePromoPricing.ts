@@ -16,6 +16,7 @@ import {
   discountIncludesCode,
   outshoneByMessage,
 } from "@/lib/promo-winner";
+import { isCouple } from "@/lib/category-group";
 import {
   chargeableTotal,
   isFreeOrder,
@@ -193,8 +194,14 @@ export function usePromoPricing({
   // must neither stop a group at its size nor promise a free runner the
   // checkout will not give. Under a lock, running at either moment counts,
   // as it does for the discount itself.
+  // Never on a couple: a group deal counts solo runners only, so it neither
+  // offers a couple a free slot nor calls two runners the whole of a 1+1.
+  const coupleOrder = participants.some((p) =>
+    isCouple(event.categories.find((c) => c.id === p.categoryId)),
+  );
   const groupPromo = [...automaticPromos, promo].find(
     (candidate) =>
+      !coupleOrder &&
       candidate &&
       candidate.discountType === "BUY_X_GET_Y" &&
       (promoStatus(candidate, now) === "ACTIVE" ||
@@ -234,6 +241,7 @@ export function usePromoPricing({
     typedApplied,
     promoOutshone,
     freeRunners,
+    coupleOrder,
     groupPromo,
     groupOffer,
     groupLimit,

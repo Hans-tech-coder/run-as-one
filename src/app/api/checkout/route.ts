@@ -32,6 +32,7 @@ import { ADD_ON_ORDER } from '@/lib/add-on-stock';
 import { logHeldPrice } from '@/lib/price-lock';
 import { priceChangedBody } from '@/lib/price-changed';
 import { discountParts } from '@/lib/promo-winner';
+import { coupleOf } from '@/lib/category-group';
 import { openPaymongoPage } from '@/lib/paymongo-session';
 import { CHECKOUT_RULE, allowRequest, callerKey } from '@/lib/rate-limit';
 import { RunnerAlreadyRegisteredError } from '@/lib/runner-match';
@@ -350,6 +351,10 @@ export async function POST(request: Request) {
           const category = event.categories.find((c: any) => c.id === p.categoryId);
           return category ? [{ categoryName: category.name, price: promoOrder.runnerPrices[index] }] : [];
         }),
+        coupleName:
+          coupleOf<(typeof event.categories)[number]>(
+            participants.map((p: any) => event.categories.find(c => c.id === p.categoryId)),
+          )?.name ?? null,
         // Each runner's add-ons as their own lines, never folded into a
         // discounted goods line: no promotion touches them (D5).
         addOns: addOnLines.flatMap((lines, index) =>

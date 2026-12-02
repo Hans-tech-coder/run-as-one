@@ -9,7 +9,7 @@ import { formatPesos } from '@/lib/money';
  * Three surfaces show a price per option — the event page's category list, the
  * "What's Included" headings above it, and the picker a runner chooses from in
  * the wizard — and all three have to slash it the same way. They used to print
- * `₱{formatPesos(cat.price)}` inline, three times, which was fine while there
+ * the price inline, three times, which was fine while there
  * was one price to print; the moment there are two the pair has an order, a
  * spacing and a screen-reader reading that cannot be allowed to differ between
  * the page that advertises the race and the form that sells it.
@@ -29,7 +29,7 @@ export default function CategoryPrice({
   dimmed = false,
   stacked = false,
 }: {
-  /** `Category.price`, in centavos. */
+  /** What one entry costs, in centavos: `unitPrice` of the category, never its raw price. */
   price: number;
   /** What a promotion has put it on, or undefined when nothing has. */
   sale?: CategorySalePrice;

@@ -13,6 +13,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
+import { coupleOf } from './category-group';
 import { formatPesos } from './money';
 import { isPricedIn } from './discount';
 import { formatEventDay, formatEventRange } from './event-schedule';
@@ -223,11 +224,14 @@ export function summaryRows(registration: RegistrationWithDetails, totalLabel: s
   const discounted = ownOff > 0;
   const pricedIn = discounted && isPricedIn(registration.discountType);
   const promoName = registration.promoCode ?? 'Promotion';
+  // A couple's goods are one entry at one price, so the line says which.
+  const couple = coupleOf(registration.runners.map(runner => runner.category));
+  const goodsName = couple ? `Couple Entry, ${couple.name}` : 'Subtotal';
 
   return [
     {
       kind: 'amount',
-      label: pricedIn ? `Subtotal (${promoName} price)` : 'Subtotal',
+      label: pricedIn ? `${goodsName} (${promoName} price)` : goodsName,
       centavos: pricedIn
         ? registration.subtotal - ownOff
         : registration.subtotal,

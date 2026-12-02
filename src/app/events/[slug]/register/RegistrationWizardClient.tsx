@@ -3,23 +3,10 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ChevronRight,
-  ArrowLeft,
-  Plus,
-  CheckCircle2,
-  UploadCloud,
-  FileImage,
-  FileText,
-  X,
-  MapPin,
-  Clock,
-  MessageSquareHeart,
-} from "lucide-react";
+import { ChevronRight, ArrowLeft, CheckCircle2, UploadCloud, FileImage, FileText, X, MapPin, Clock, MessageSquareHeart } from "lucide-react";
 import LinkPendingIcon from "@/components/ui/LinkPendingIcon";
 import { formatPesos } from "@/lib/money";
-import { picksAllowedIn, withRaceSizeFilled, type AddOnPick } from "@/lib/add-ons";
-import { droppedAddOnsNotice, useAddOnTotals } from "./useAddOnTotals";
+import { useAddOnTotals } from "./useAddOnTotals";
 import {
   MAX_UPLOAD_MB,
   PDF_TYPE,
@@ -45,17 +32,8 @@ import PaidToPicker, { paidToFor, paidToMissing } from "./PaidToPicker";
 import SizeGuideModal from "./SizeGuideModal";
 import ConsentWaiver, { SIGNATURE_FIELD_ID } from "./ConsentWaiver";
 import { consentSignatureError } from "@/lib/consent-signature";
-import { needsGuardianConsent } from "@/lib/minor-consent";
 import { resolveConsentWaiver } from "@/lib/consent-waiver";
-import {
-  categoryNeedsShirtSize,
-  findCategory,
-} from "@/lib/shirt-size";
-import {
-  describePromo,
-  oneRunnerCodeNotice,
-  type PromoTerms,
-} from "@/lib/discount";
+import { type PromoTerms } from "@/lib/discount";
 import {
   FREE_ORDER_SUBMIT_LABEL,
   FREE_ORDER_TOTAL_LABEL,
@@ -65,14 +43,7 @@ import {
 import PromoCodeField from "./PromoCodeField";
 import OrderSummary from "./OrderSummary";
 import StepRail from "@/components/ui/StepRail";
-import FreeSlotOffer from "./FreeSlotOffer";
-import GroupLimitNotice from "./GroupLimitNotice";
-import { MAX_RUNNERS_PER_ORDER, ORDER_SIZE_LIMIT_MESSAGE } from "@/lib/order-size";
 import { communitySlug } from "@/lib/running-community";
-import {
-  isUppercasedRunnerField,
-  upperCaseAsTyped,
-} from "@/lib/text-case";
 import { sellsPackages } from "@/lib/event-type";
 import WizardEventHeader from "./WizardEventHeader";
 import { useAlert } from "@/components/ui/AlertProvider";
@@ -89,20 +60,10 @@ import {
 import { useStepReveal } from "./useStepReveal";
 import BusyLabel from "@/components/ui/BusyLabel";
 import RunnerCard, { type Participant } from "./RunnerCard";
-import {
-  startingAddress,
-  withResolvedAddresses,
-  withoutRunner,
-  restoredSameAs,
-} from "./RunnerAddressFields";
+import { withResolvedAddresses, restoredSameAs } from "./RunnerAddressFields";
+import { blankRunner, useRunners } from "./useRunners";
+import AddRunnerSection from "./AddRunnerSection";
 import "./RegistrationWizard.css";
-
-/** The guardian answers of a runner who does not owe them. */
-const NO_GUARDIAN = {
-  guardianName: "",
-  guardianRelationship: "",
-  guardianConsent: false,
-} as const;
 
 export default function RegistrationWizardClient({
   event,
@@ -157,61 +118,54 @@ export default function RegistrationWizardClient({
 
   const [step, setStep] = useState(isCancelParam && registration ? 3 : 1);
   const { panelRef, headingRef } = useStepReveal(step);
-  const [participants, setParticipants] = useState<Participant[]>(
-    isCancelParam && registration?.runners?.length > 0
-      ? registration.runners.map((r: any, idx: number) => ({
-          id: r.id || Date.now() + idx,
-          categoryId: r.categoryId || "",
-          firstName: r.firstName || "",
-          lastName: r.lastName || "",
-          email: r.email || "",
-          phone: r.phone || "",
-          gender: r.gender || "",
-          birthdate: r.birthdate || "",
-          singletSize: r.singletSize || "",
-          emergencyContactName: r.emergencyContactName || "",
-          emergencyContactPhone: r.emergencyContactPhone || "",
-          medicalConditions: r.medicalConditions || "",
-          runningCommunity: r.runningCommunity || "",
-          guardianName: r.guardianName || "",
-          guardianRelationship: r.guardianRelationship || "",
-          guardianConsent: Boolean(r.guardianConsentAt),
-          addressProvince: r.addressProvince || "",
-          addressCity: r.addressCity || "",
-          addressBarangay: r.addressBarangay || "",
-          addressStreet: r.addressStreet || "",
-          addressSameAs: null,
-          // Back from a cancelled PayMongo page: the picks as they were sent.
-          addOns: (r.addOns ?? []).flatMap((line: any) =>
-            line.addOnId ? [{ addOnId: line.addOnId, option: line.option ?? "", quantity: line.quantity }] : [],
-          ),
-        }))
-          // The rows hold resolved copies, so "same as" is rebuilt from them.
-          .map((p: Participant, i: number, all: Participant[]) => ({
-            ...p,
-            addressSameAs: restoredSameAs(all)[i],
+  const {
+    participants,
+    addOnNotices,
+    handleParticipantChange,
+    handleAddressChange,
+    handleGuardianChange,
+    handleCategoryChange,
+    handleAddOnsChange,
+    addParticipants,
+    removeParticipant,
+  } = useRunners({
+    event,
+    initial: () =>
+      isCancelParam && registration?.runners?.length > 0
+        ? registration.runners.map((r: any, idx: number): Participant => ({
+            id: r.id || Date.now() + idx,
+            categoryId: r.categoryId || "",
+            firstName: r.firstName || "",
+            lastName: r.lastName || "",
+            email: r.email || "",
+            phone: r.phone || "",
+            gender: r.gender || "",
+            birthdate: r.birthdate || "",
+            singletSize: r.singletSize || "",
+            emergencyContactName: r.emergencyContactName || "",
+            emergencyContactPhone: r.emergencyContactPhone || "",
+            medicalConditions: r.medicalConditions || "",
+            runningCommunity: r.runningCommunity || "",
+            guardianName: r.guardianName || "",
+            guardianRelationship: r.guardianRelationship || "",
+            guardianConsent: Boolean(r.guardianConsentAt),
+            addressProvince: r.addressProvince || "",
+            addressCity: r.addressCity || "",
+            addressBarangay: r.addressBarangay || "",
+            addressStreet: r.addressStreet || "",
+            addressSameAs: null,
+            // Back from a cancelled PayMongo page: the picks as they were sent.
+            addOns: (r.addOns ?? []).flatMap((line: any) =>
+              line.addOnId ? [{ addOnId: line.addOnId, option: line.option ?? "", quantity: line.quantity }] : [],
+            ),
           }))
-      : [
-          {
-            id: Date.now(),
-            categoryId: initialCategoryId,
-            firstName: "",
-            lastName: "",
-            email: "",
-            phone: "",
-            gender: "",
-            birthdate: "",
-            singletSize: "",
-            emergencyContactName: "",
-            emergencyContactPhone: "",
-            medicalConditions: "",
-            runningCommunity: "",
-            ...NO_GUARDIAN,
-            ...startingAddress(0),
-            addOns: [],
-          },
-        ],
-  );
+            // The rows hold resolved copies, so "same as" is rebuilt from them.
+            .map((p: Participant, i: number, all: Participant[]) => ({
+              ...p,
+              addressSameAs: restoredSameAs(all)[i],
+            }))
+        : [blankRunner({ id: Date.now(), index: 0, categoryId: initialCategoryId })],
+  });
 
   // Logistics state
   // The race's only way to hand over a kit, or null when the runner chooses.
@@ -329,194 +283,6 @@ export default function RegistrationWizardClient({
     );
   };
 
-  // Handlers
-  const handleParticipantChange = (
-    index: number,
-    field: keyof Participant,
-    value: string,
-  ) => {
-    const newParticipants = [...participants];
-    // Names and free-text notes are stored uppercase (lib/text-case.ts), so
-    // they are uppercased here rather than only in the API — the runner should
-    // read back the value the database will actually hold, not discover it on
-    // their confirmation email.
-    newParticipants[index] = {
-      ...newParticipants[index],
-      [field]: isUppercasedRunnerField(field)
-        ? upperCaseAsTyped(value)
-        : value,
-    };
-    // A birthdate that no longer makes this runner 12 or under on race day
-    // retires the guardian panel, and its answers go with it so nothing stale
-    // is submitted.
-    if (field === "birthdate" && !needsGuardianConsent(value, event.date)) {
-      newParticipants[index] = { ...newParticipants[index], ...NO_GUARDIAN };
-    }
-    // A shirt add-on picked before the race size takes that size too.
-    if (field === "singletSize") {
-      newParticipants[index] = {
-        ...newParticipants[index],
-        addOns: withRaceSizeFilled(newParticipants[index].addOns, event.addOns ?? [], value),
-      };
-    }
-    setParticipants(newParticipants);
-  };
-
-  /** The Home Address block: four parts and the "same address as" choice. */
-  const handleAddressChange = (
-    index: number,
-    patch: Partial<
-      Pick<
-        Participant,
-        | "addressProvince"
-        | "addressCity"
-        | "addressBarangay"
-        | "addressStreet"
-        | "addressSameAs"
-      >
-    >,
-  ) => {
-    setParticipants((prev) =>
-      prev.map((p, i) => (i === index ? { ...p, ...patch } : p)),
-    );
-  };
-
-  /** The Parent/Guardian Consent panel's answers — one of them is a boolean. */
-  const handleGuardianChange = (
-    index: number,
-    patch: Partial<
-      Pick<Participant, "guardianName" | "guardianRelationship" | "guardianConsent">
-    >,
-  ) => {
-    setParticipants((prev) =>
-      prev.map((p, i) => (i === index ? { ...p, ...patch } : p)),
-    );
-  };
-
-  /**
-   * Switching category can retire the size question — a band-only package has
-   * nothing to size. Drop any size already typed so a runner who changed their
-   * mind does not ship a stale answer to the registrants export.
-   */
-  const handleCategoryChange = (index: number, categoryId: string) => {
-    const newParticipants = [...participants];
-    const keepSize = categoryNeedsShirtSize(
-      findCategory(event.categories, categoryId),
-    );
-    // Add-ons the new category is not offered go, and the card says which:
-    // a shirt silently gone from the summary reads as a bug.
-    const { kept, dropped } = picksAllowedIn(
-      newParticipants[index].addOns,
-      event.addOns ?? [],
-      categoryId,
-    );
-    newParticipants[index] = {
-      ...newParticipants[index],
-      categoryId,
-      singletSize: keepSize ? newParticipants[index].singletSize : "",
-      addOns: kept,
-    };
-    setParticipants(newParticipants);
-    const runnerId = newParticipants[index].id;
-    const notice = droppedAddOnsNotice(dropped, sellsPackages(event) ? "package" : "category");
-    setAddOnNotices((prev) => {
-      const next = { ...prev };
-      if (notice) next[runnerId] = notice;
-      else delete next[runnerId];
-      return next;
-    });
-  };
-
-  // Which add-ons a category change took off each runner, by runner id, until
-  // that runner's add-ons are next touched.
-  const [addOnNotices, setAddOnNotices] = useState<Record<number, string>>({});
-  const handleAddOnsChange = (index: number, picks: AddOnPick[]) => {
-    const runnerId = participants[index].id;
-    setParticipants((prev) => prev.map((p, i) => (i === index ? { ...p, addOns: picks } : p)));
-    setAddOnNotices((prev) => {
-      if (!(runnerId in prev)) return prev;
-      const next = { ...prev };
-      delete next[runnerId];
-      return next;
-    });
-  };
-
-  /**
-   * Adds `count` runners in one update.
-   *
-   * Functional rather than spreading the current array, because the group
-   * offer adds more than one at a time and a loop over the captured
-   * `participants` would add exactly one of them — and hand them all the same
-   * `Date.now()` key.
-   *
-   * **Clamped to what a group promotion covers.** "Register 5, get 1 free"
-   * covers six runners on one registration and no more, so a group of seven is
-   * six here and one on a second registration — see `groupLimit` below, which
-   * is declared further down the render but read here at click time. The
-   * button is disabled at the ceiling; this is the same rule again where the
-   * array is actually written, so no path can slip a runner past it.
-   *
-   * **And to one runner while a one-runner code is applied** (`soloCode`):
-   * a free entry or a pacer code is refused on a group, so the free-slot
-   * offer must not slip a second runner in either.
-   *
-   * **And to `MAX_RUNNERS_PER_ORDER`** (lib/order-size.ts), the size the
-   * checkout routes refuse an order above, promotion or not.
-   */
-  const addParticipants = (count: number) => {
-    setParticipants((prev) => {
-      const ceiling = Math.min(
-        groupLimit ?? Infinity,
-        soloCode ? 1 : Infinity,
-        MAX_RUNNERS_PER_ORDER,
-      );
-      const room = ceiling - prev.length;
-      const adding = Math.min(Math.max(1, count), room);
-      if (adding < 1) return prev;
-
-      return [
-        ...prev,
-        ...Array.from({ length: adding }, (_unused, offset) => ({
-          id: Date.now() + offset,
-          // Never copied from runner 1: the category sets the price, the bib
-          // and the singlet, and a family's runners often run different
-          // distances. Left blank, the picker's required check makes each
-          // runner choose instead of inheriting a wrong one unnoticed.
-          categoryId: "",
-          // Carried over: a second runner added to one order is usually a
-          // club-mate. It is a starting value, not a lock — the picker is
-          // editable per runner, and a wrong club costs nothing.
-          runningCommunity: prev[0].runningCommunity || "",
-          firstName: "",
-          lastName: "",
-          email: "",
-          phone: "",
-          gender: "",
-          birthdate: "",
-          singletSize: "",
-          emergencyContactName: "",
-          emergencyContactPhone: "",
-          medicalConditions: "",
-          ...NO_GUARDIAN,
-          ...startingAddress(prev.length + offset),
-          addOns: [],
-        })),
-      ];
-    });
-  };
-
-  // Zero-argument on purpose: it is wired straight to a button's onClick,
-  // which would otherwise pass the click event in as the count.
-  const addParticipant = () => addParticipants(1);
-
-  const removeParticipant = (index: number) => {
-    if (participants.length > 1) {
-      // Anyone sharing the removed runner's address moves back to Runner 1
-      // rather than being left pointing at nobody — see RunnerAddressFields.
-      setParticipants(withoutRunner(participants, index));
-    }
-  };
-
   // The code the runner has applied, or null. Only its *terms* are held: what
   // it is worth is recomputed below on every render, because the order it
   // applies to keeps moving — a fifth runner joins, delivery becomes pickup —
@@ -535,6 +301,17 @@ export default function RegistrationWizardClient({
   // first keystroke (usePriceLock.ts) and sent with the order. Kept into
   // its grace once a deposit slip is picked: that runner has already paid.
   const priceLock = usePriceLock(eventId, proofFile !== null);
+  const pricing = usePromoPricing({
+    event,
+    participants,
+    promo,
+    automaticPromos,
+    adminFeePerRunner,
+    deliveryFee,
+    addOnTotal,
+    lockedAt: priceLock.lockedAt,
+    now: priceLock.now,
+  });
   const {
     sizeUpcharge,
     subtotal,
@@ -548,24 +325,7 @@ export default function RegistrationWizardClient({
     typedApplied,
     promoOutshone,
     freeRunners,
-    groupPromo,
-    groupOffer,
-    groupLimit,
-    atGroupLimit,
-    soloCode,
-    atSoloLimit,
-    atOrderLimit,
-  } = usePromoPricing({
-    event,
-    participants,
-    promo,
-    automaticPromos,
-    adminFeePerRunner,
-    deliveryFee,
-    addOnTotal,
-    lockedAt: priceLock.lockedAt,
-    now: priceLock.now,
-  });
+  } = pricing;
 
   // PayMongo's cut, from the same function both checkout routes recompute it
   // with (lib/free-checkout.ts). Net of the discount: it is a share of what
@@ -1164,7 +924,9 @@ export default function RegistrationWizardClient({
             {step === 1 && (
               <div className="step-content relative z-10 animate-fade-in">
                 <p className="text-secondary text-base sm:text-lg mb-6 sm:mb-8">
-                  {sellsPackages(event)
+                  {pricing.coupleOrder
+                    ? "This entry is for one couple. Fill out the details for both runners. To register anyone else, start another order."
+                    : sellsPackages(event)
                     ? "Select a registration package and fill out the details for each runner. You can add multiple runners in one transaction."
                     : "Select a distance category and fill out the details for each runner. You can add multiple runners in one transaction."}
                 </p>
@@ -1197,62 +959,11 @@ export default function RegistrationWizardClient({
                   />
                 ))}
 
-                {groupOffer && !atSoloLimit && (
-                  <FreeSlotOffer
-                    needed={groupOffer.needed}
-                    free={groupOffer.free}
-                    onAdd={() => addParticipants(groupOffer.needed)}
-                  />
-                )}
-
-                {/* The other end of that offer: the group is whole, the button
-                    below is disabled, and this is the reason why. */}
-                {atGroupLimit && groupPromo && groupLimit !== null && (
-                  <GroupLimitNotice
-                    id="group-limit-notice"
-                    runners={participants.length}
-                    limit={groupLimit}
-                    free={groupPromo.getQuantity ?? 0}
-                    label={describePromo(groupPromo)}
-                  />
-                )}
-
-                {atSoloLimit && soloCode && (
-                  <p
-                    id="solo-limit-notice"
-                    role="status"
-                    className="mt-4 m-0 rounded-panel border border-white/10 bg-white/5 p-5 text-sm leading-relaxed text-secondary"
-                  >
-                    {oneRunnerCodeNotice(soloCode)}
-                  </p>
-                )}
-
-                {atOrderLimit && (
-                  <p
-                    id="order-limit-notice"
-                    role="status"
-                    className="mt-4 m-0 rounded-panel border border-white/10 bg-white/5 p-5 text-sm leading-relaxed text-secondary"
-                  >
-                    {ORDER_SIZE_LIMIT_MESSAGE}
-                  </p>
-                )}
-
-                <button
-                  className="w-full mt-4 flex items-center justify-center gap-2 border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/30 text-white font-bold py-4 rounded-control transition-all disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-white/10 disabled:hover:bg-white/5"
-                  onClick={addParticipant}
-                  disabled={atGroupLimit || atSoloLimit || atOrderLimit}
-                  aria-describedby={
-                    atGroupLimit
-                      ? "group-limit-notice"
-                      : atSoloLimit
-                        ? "solo-limit-notice"
-                        : atOrderLimit
-                        ? "order-limit-notice"
-                        : undefined
-                  }
-                >
-                  <Plus size={20} /> Add Another Runner
-                </button>
+                <AddRunnerSection
+                  runners={participants.length}
+                  pricing={pricing}
+                  onAdd={(count) => addParticipants(count, pricing)}
+                />
 
                 <div className="form-actions mt-10 flex justify-end">
                   <button
