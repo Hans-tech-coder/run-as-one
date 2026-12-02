@@ -1,5 +1,6 @@
 "use client";
 
+import { isCouple } from '@/lib/category-group';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Check, Copy, MailX, Plus } from 'lucide-react';
@@ -362,7 +363,9 @@ export default function PacersClient({
       {isAddOpen && (
         <AddPacerModal
           eventId={eventId}
-          categories={categories}
+          // A pacer code is one free entry, and a couple is two runners on
+          // one order, so a couple category is never offered.
+          categories={categories.filter(category => !isCouple(category))}
           canWaiveAdminFee={canWaiveAdminFee}
           onClose={() => setIsAddOpen(false)}
         />

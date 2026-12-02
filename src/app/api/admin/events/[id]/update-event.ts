@@ -35,6 +35,7 @@ import {
   readCategoryGroups,
   type CategoryGroupFault,
 } from '@/lib/category-group';
+import { PACER_DISCOUNT_TYPE } from '@/lib/pacer';
 import { syncBibMedalOption } from '../bib-medal-save';
 
 /**
@@ -355,9 +356,18 @@ export async function updateEvent(request: Request, { params }: { params: Promis
         for (const { id: categoryId, name, index } of regrouped) {
           const { _count } = await prisma.category.findUniqueOrThrow({
             where: { id: categoryId },
-            select: { _count: { select: { runners: true, promoPrices: true } } },
+            select: {
+              _count: {
+                select: {
+                  runners: true,
+                  promoPrices: true,
+                  // A pacer code is one free entry, which a couple could never use.
+                  promoScopes: { where: { promo: { discountType: PACER_DISCOUNT_TYPE } } },
+                },
+              },
+            },
           });
-          if (_count.runners + _count.promoPrices > 0) {
+          if (_count.runners + _count.promoPrices + _count.promoScopes > 0) {
             throw new GroupSizeLockedError({ index, field: 'groupSize', message: groupSizeLockedError(name) });
           }
         }

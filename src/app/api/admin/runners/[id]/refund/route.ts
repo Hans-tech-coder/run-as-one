@@ -1,7 +1,8 @@
 /**
  * Refund one runner of a paid order (REFUND_PLAN.md). GET is what the modal
  * shows; POST opens the refund. The rule is `lib/refund.ts`, the writes
- * `lib/refund-store.ts`.
+ * `lib/refund-store.ts`. A couple is refunded as both partners at one total:
+ * GET names the partner, and POST must send them back as `partnerId`.
  *
  * Multipart POST: `reason`, `approverName`, `approvedOn`, `paidBy`,
  * `entryAmount` (Buy X get Y orders only, D10), `expectedStatus`, `stepUpToken`
@@ -16,7 +17,8 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { can, getActor, type Actor } from '@/lib/actor';
 import { discardUnclaimedProof, uploadPrivateProof, UploadError } from '@/lib/blob';
-import { RefundRefused, createRefund, readRefundForm, readRefundQuote } from '@/lib/refund-store';
+import { readRefundQuote } from '@/lib/refund-read';
+import { RefundRefused, createRefund, readRefundForm } from '@/lib/refund-store';
 
 const NOT_FOUND = { error: 'Runner not found' };
 
@@ -82,6 +84,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const refund = await createRefund({
       actor,
       runnerId: id,
+      partnerId: text('partnerId'),
       form: fields,
       approvalProof,
       stepUpToken,

@@ -14,6 +14,7 @@ import type { Quote } from './staff-registration';
  */
 export default function StaffTotalPanel({
   runnerCount,
+  isCouple,
   promoInput,
   setPromoInput,
   appliedCode,
@@ -25,6 +26,8 @@ export default function StaffTotalPanel({
   disabled,
 }: {
   runnerCount: number;
+  /** The order is one couple, at one price. */
+  isCouple: boolean;
   promoInput: string;
   setPromoInput: (next: string) => void;
   appliedCode: string;
@@ -82,7 +85,7 @@ export default function StaffTotalPanel({
             <FieldError id="staff-total-error" message={quoteError} />
           ) : quote ? (
             <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm">
-              <dt className="text-secondary">Subtotal · {runnerCount} {runnerCount === 1 ? 'runner' : 'runners'}</dt>
+              <dt className="text-secondary">Subtotal · {isCouple ? '1 couple' : `${runnerCount} ${runnerCount === 1 ? 'runner' : 'runners'}`}</dt>
               <dd className="m-0 text-right tabular-nums text-primary">{formatPesos(quote.subtotal)}</dd>
               {(quote.addOnTotal ?? 0) > 0 && (
                 <>

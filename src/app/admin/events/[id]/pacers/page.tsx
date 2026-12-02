@@ -38,7 +38,7 @@ export default async function PacersPage({ params }: { params: Promise<{ id: str
       categories: {
         where: RACE_DISTANCE_CATEGORIES,
         orderBy: CATEGORY_ORDER,
-        select: { id: true, name: true, distance: true },
+        select: { id: true, name: true, distance: true, groupSize: true },
       },
     },
   });

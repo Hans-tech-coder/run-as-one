@@ -9,6 +9,10 @@
  *
  * Mounted while a runner is picked, so each one starts from its own figures. The
  * screen re-reads itself after a save, which takes the runner off the table.
+ *
+ * A couple is refunded whole (COUPLE_CATEGORY_PLAN.md D11): the server names
+ * the partner, the figures are the couple's, and the save sends the partner
+ * back so a stale screen cannot refund one of them.
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';
@@ -33,6 +37,7 @@ import {
   type RefundQuote,
 } from '@/lib/refund';
 import AdminDatePicker from '../../../AdminDatePicker';
+import RefundFigures from './RunnerRefundFigures';
 import StepUpDialog from '../../../StepUpDialog';
 import type { RegistrantRow } from './RegistrantsTable';
 
@@ -40,6 +45,7 @@ const CLOSE_MS = 150;
 
 type QuoteResponse = {
   quote: RefundQuote;
+  partner: { id: string; name: string } | null;
   balance: number;
   status: string;
   orderRef: string;
@@ -48,15 +54,6 @@ type QuoteResponse = {
 };
 
 type Errors = Partial<Record<'reason' | 'approverName' | 'approvedOn' | 'paidBy' | 'entryAmount' | 'approvalProof', string>>;
-
-function Row({ label, centavos, strong }: { label: string; centavos: number; strong?: boolean }) {
-  return (
-    <div className={`flex justify-between gap-4 text-sm ${strong ? 'font-semibold text-primary' : 'text-[var(--ink-85)]'}`}>
-      <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
-      <span className="shrink-0 tabular-nums">₱{formatPesos(centavos)}</span>
-    </div>
-  );
-}
 
 export default function RunnerRefundModal({ runner, onClose }: { runner: RegistrantRow; onClose: () => void }) {
   const router = useRouter();
@@ -128,6 +125,8 @@ export default function RunnerRefundModal({ runner, onClose }: { runner: Registr
   };
 
   const quote = data !== 'loading' && data !== 'failed' ? data.quote : null;
+  const partner = data !== 'loading' && data !== 'failed' ? data.partner : null;
+  const names = partner ? `${runner.name} and ${partner.name}` : runner.name;
   const entry = quote
     ? entryAmount.trim() === ''
       ? quote.suggestedAmount
@@ -159,6 +158,7 @@ export default function RunnerRefundModal({ runner, onClose }: { runner: Registr
       if (quote?.editable) form.set('entryAmount', entryAmount);
       form.set('expectedStatus', 'PAID');
       form.set('stepUpToken', stepUpToken);
+      if (partner) form.set('partnerId', partner.id);
       if (proof) form.set('approvalProof', proof);
       const res = await fetch(`/api/admin/runners/${runner.id}/refund`, { method: 'POST', body: form });
       const body = await res.json().catch(() => ({}));
@@ -176,7 +176,7 @@ export default function RunnerRefundModal({ runner, onClose }: { runner: Registr
         return;
       }
       token.current = null;
-      toast({ message: `${runner.name} is on the Refunds tab: ₱${formatPesos(body.amount)} to pay.` });
+      toast({ message: `${names} ${partner ? 'are' : 'is'} on the Refunds tab: ₱${formatPesos(body.amount)} to pay.` });
       router.refresh();
       setVisible(false);
       setTimeout(onClose, CLOSE_MS);
@@ -212,8 +212,8 @@ export default function RunnerRefundModal({ runner, onClose }: { runner: Registr
         >
           <div className="p-6 max-sm:px-4 max-sm:py-3 border-b border-[var(--dash-border)] flex justify-between items-start gap-4 shrink-0">
             <div className="min-w-0">
-              <h3 id={ids.title} className="text-xl font-semibold text-primary m-0">Refund Runner</h3>
-              <p className="text-sm text-secondary mt-1 m-0 [overflow-wrap:anywhere]">{runner.runnerRef} &middot; {runner.name}</p>
+              <h3 id={ids.title} className="text-xl font-semibold text-primary m-0">{partner ? 'Refund Couple' : 'Refund Runner'}</h3>
+              <p className="text-sm text-secondary mt-1 m-0 [overflow-wrap:anywhere]">{runner.runnerRef} &middot; {names}</p>
             </div>
             <button
               type="button"
@@ -232,28 +232,14 @@ export default function RunnerRefundModal({ runner, onClose }: { runner: Registr
 
             {ready && quote && typeof data === 'object' && (
               <>
-                <section className="space-y-2 rounded-panel border border-[var(--dash-border)] bg-[var(--dash-sunken)] px-4 py-3">
-                  <h4 className="m-0 text-sm font-semibold text-primary">Refunded to the Runner</h4>
-                  <Row label={quote.freeEntry ? 'Entry (Free Seat)' : 'Entry as Paid'} centavos={entry ?? 0} />
-                  {quote.addOnOrganizerAmount > 0 && <Row label="Add-Ons Sold by the Organizer" centavos={quote.addOnOrganizerAmount} />}
-                  {quote.addOnRunAsOneAmount > 0 && <Row label="Add-Ons Sold by Run As One" centavos={quote.addOnRunAsOneAmount} />}
-                  <Row label="Total Refund" centavos={total} strong />
-                </section>
-
-                <section className="space-y-2 rounded-panel border border-[var(--dash-border)] px-4 py-3">
-                  <h4 className="m-0 text-sm font-semibold text-primary">Not Returned</h4>
-                  <Row label="Platform Fee" centavos={quote.keptAdminFee} />
-                  {quote.keptDeliveryFee > 0 && <Row label="Delivery Fee" centavos={quote.keptDeliveryFee} />}
-                  {quote.keptTransactionFee > 0 && <Row label="Transaction Fee" centavos={quote.keptTransactionFee} />}
-                  {kept > 0 && <Row label="Stays with the Organizer" centavos={kept} />}
-                  {data.promos.map(promo => (
-                    <p key={promo.code} className="m-0 text-xs text-[var(--text-muted)] [overflow-wrap:anywhere]">
-                      {promo.returns
-                        ? `Promo ${promo.code} is still active, so what this runner used goes back.`
-                        : `Promo ${promo.code} is no longer active, so nothing goes back to it.`}
-                    </p>
-                  ))}
-                </section>
+                <RefundFigures
+                  quote={quote}
+                  entry={entry ?? 0}
+                  total={total}
+                  kept={kept}
+                  promos={data.promos}
+                  couple={Boolean(data.partner)}
+                />
 
                 {quote.editable && (
                   <div className="form-group min-w-0 m-0">
@@ -359,7 +345,10 @@ export default function RunnerRefundModal({ runner, onClose }: { runner: Registr
                 </div>
 
                 <p className="m-0 text-xs text-[var(--text-muted)]">
-                  The runner leaves the registrants list and their slot and add-ons free up now. The money is paid by hand; record it on the Refunds tab to email the runner.
+                  {partner
+                    ? 'Both runners leave the registrants list together and their slots and add-ons free up now.'
+                    : 'The runner leaves the registrants list and their slot and add-ons free up now.'}{' '}
+                  The money is paid by hand; record it on the Refunds tab to email {partner ? 'them' : 'the runner'}.
                 </p>
                 {formError && <FieldError id="refund-form-error" message={formError} />}
               </>
@@ -382,7 +371,7 @@ export default function RunnerRefundModal({ runner, onClose }: { runner: Registr
         open={stepUpOpen}
         action="runner.refund"
         targetId={runner.id}
-        what="refunding this runner"
+        what={partner ? 'refunding this couple' : 'refunding this runner'}
         onConfirmed={stepUpToken => {
           token.current = stepUpToken;
           setStepUpOpen(false);

@@ -122,6 +122,7 @@ export default async function NewRegistrationPage({ params }: { params: Promise<
       id: category.id,
       name: category.name,
       price: category.price,
+      groupSize: category.groupSize,
       inclusions: category.inclusions,
       slotsLeft: category.slotsLeft,
     })),

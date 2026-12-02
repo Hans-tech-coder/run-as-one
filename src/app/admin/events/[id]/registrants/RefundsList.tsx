@@ -19,7 +19,7 @@ import { useAlert } from '@/components/ui/AlertProvider';
 import { formatPesos } from '@/lib/money';
 import { acceptAttribute, describeUploadTypes } from '@/lib/uploads';
 import { MAX_REFUND_REASON, MAX_REFUND_REFERENCE, REFUND_PAID_BY_LABELS, type RefundPaidBy } from '@/lib/refund';
-import type { RefundRow } from '@/lib/refund-store';
+import type { RefundRow } from '@/lib/refund-read';
 
 const CLOSE_MS = 150;
 
@@ -97,12 +97,12 @@ function RefundActionModal({
       if (recording) {
         toast({ message:
           body.email?.sent
-            ? 'Recorded, and the runner was emailed.'
+            ? `Recorded, and the ${refund.couple ? 'couple' : 'runner'} was emailed.`
             : `Recorded, but the email did not send: ${body.email?.error ?? 'unknown error'}.`,
           variant: body.email?.sent ? 'success' : 'error',
         });
       } else {
-        toast({ message: `${refund.name} is back on the race.` });
+        toast({ message: `${refund.name} ${refund.couple ? 'are' : 'is'} back on the race.` });
       }
       router.refresh();
       setVisible(false);
@@ -137,7 +137,7 @@ function RefundActionModal({
         </div>
         <div className="admin-modal-body p-6 max-sm:p-4 space-y-4 overflow-y-auto">
           {recording && refund.amount === 0 ? (
-            <p className="m-0 text-sm text-[var(--ink-85)]">Nothing to send for a ₱0.00 refund. Saving closes it and emails the runner.</p>
+            <p className="m-0 text-sm text-[var(--ink-85)]">Nothing to send for a ₱0.00 refund. Saving closes it and emails the {refund.couple ? 'couple' : 'runner'}.</p>
           ) : (
             <div className="form-group min-w-0 m-0">
               <label htmlFor={ids.field} className="form-label">{recording ? 'GCash or Bank Reference' : 'Reason'}</label>
@@ -166,7 +166,9 @@ function RefundActionModal({
             </div>
           )}
           {!recording && (
-            <p className="m-0 text-sm text-[var(--ink-85)]">The runner returns to the race with their add-ons, or this is refused if the race has refilled.</p>
+            <p className="m-0 text-sm text-[var(--ink-85)]">
+              {refund.couple ? 'Both runners return' : 'The runner returns'} to the race with their add-ons, or this is refused if the race has refilled.
+            </p>
           )}
           {error && <FieldError id="refund-action-error" message={error} />}
         </div>

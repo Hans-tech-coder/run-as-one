@@ -1,7 +1,7 @@
 /**
  * Void a refund not yet paid (REFUND_PLAN.md): the runner comes back through
  * the same locked counts checkout uses, or the void is refused and nothing
- * changes. An add-on short of stock is a SlotsUnavailableError too, so it is
+ * changes. A couple comes back as both partners or not at all. An add-on short of stock is a SlotsUnavailableError too, so it is
  * caught first and staff are told which item ran out.
  */
 
@@ -33,13 +33,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     if (error instanceof AddOnStockError) {
       return NextResponse.json(
-        { error: `${error.item} has sold out since, so this runner cannot come back with it. Raise that add-on's stock first.` },
+        { error: `${error.item} has sold out since, so this entry cannot come back with it. Raise that add-on's stock first.` },
         { status: 409 },
       );
     }
     if (error instanceof SlotsUnavailableError) {
       return NextResponse.json(
-        { error: 'The race has refilled, so this runner cannot come back. Raise the slot limit first, or keep the refund.' },
+        { error: 'The race has refilled, so this entry cannot come back. Raise the slot limit first, or keep the refund.' },
         { status: 409 },
       );
     }

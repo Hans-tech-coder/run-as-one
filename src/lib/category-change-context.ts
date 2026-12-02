@@ -2,6 +2,7 @@ import 'server-only';
 import { Prisma } from '@prisma/client';
 import db from '@/lib/db';
 import { closedNow } from '@/lib/bib-medal';
+import { isCouple } from '@/lib/category-group';
 import { takenSlotsByCategory } from '@/lib/slot-holds';
 import { runnerRef } from '@/lib/order-ref';
 import { paymentChoicesForOrder } from '@/lib/category-change-hold';
@@ -47,6 +48,7 @@ const CATEGORY_SELECT = {
   name: true,
   distance: true,
   price: true,
+  groupSize: true,
   inclusions: true,
   slotLimit: true,
   closed: true,
@@ -163,6 +165,8 @@ export function eligibilityFor(ctx: RunnerContext, toCategoryId?: string, now = 
     event: ctx.event,
     fromCategoryId: ctx.runner.categoryId,
     toCategoryId,
+    fromCouple: isCouple(ctx.runner.category),
+    toCouple: isCouple(ctx.event.categories.find(category => category.id === toCategoryId)),
     now,
   });
 }
@@ -266,7 +270,9 @@ export async function previewCategoryChange(input: {
       downgradeRefundPolicy: ctx.event.downgradeRefundPolicy,
       deadline: deadline ? deadline.toISOString() : null,
     },
-    categories: ctx.event.categories.map(category => {
+    // A couple category is no destination (COUPLE_CATEGORY_PLAN.md Q2), so the
+    // modal never offers one; the runner's own stays, for the current tile.
+    categories: ctx.event.categories.filter(category => !isCouple(category) || category.id === ctx.runner.categoryId).map(category => {
       const count = taken.get(category.id) ?? 0;
       return {
         ...category,

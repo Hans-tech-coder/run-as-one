@@ -27,7 +27,8 @@ export type PacerRow = {
   order: { orderRef: string; status: string } | null;
 };
 
-export type PacerCategory = { id: string; name: string; distance: string | null };
+/** `groupSize` 2 is a couple category, which takes no pacer (COUPLE_CATEGORY_PLAN.md). */
+export type PacerCategory = { id: string; name: string; distance: string | null; groupSize?: number };
 
 /** How a row is named in a message: the pacer, or their code before they have a name. */
 export function nameOf(pacer: PacerRow): string {

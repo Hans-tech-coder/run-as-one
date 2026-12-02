@@ -88,6 +88,7 @@ export default function RegistrantRowActions({
       label={runner.name}
       status={runner.status}
       isBankTransfer={runner.isBankTransfer}
+      isCouple={Boolean(runner.couplePartnerId)}
       updatingId={updatingId}
       handleStatusChange={onStatusChange}
       onView={onView}

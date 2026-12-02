@@ -169,7 +169,7 @@ export default function RegistrantsTable({
 
   const deleteModal = useDeleteRegistrantModal({
     runners,
-    onDeleted: runnerId => setRunners(runners.filter(r => r.id !== runnerId)),
+    onDeleted: runnerIds => setRunners(runners.filter(r => !runnerIds.includes(r.id))),
   });
 
   const remarks = useRemarksModal({

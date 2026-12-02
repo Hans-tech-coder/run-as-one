@@ -30,6 +30,7 @@
  * each — belong to the server-only store (Session 2).
  */
 
+import { coupleChangeError } from './category-group';
 import { isPricedIn } from './discount';
 import { isPayMongoMethod, raceEntryIsFree, transactionFeeFor } from './free-checkout';
 import { eventInstant } from './event-schedule';
@@ -155,6 +156,7 @@ export type ChangeRefusal =
   | 'OPEN_CHANGE'
   | 'PAST_DEADLINE'
   | 'HAS_RESULT'
+  | 'COUPLE'
   | 'SAME_CATEGORY';
 
 export type ChangeEligibility = { allowed: true } | { allowed: false; reason: ChangeRefusal; message: string };
@@ -168,7 +170,8 @@ export type ChangeEligibility = { allowed: true } | { allowed: false; reason: Ch
  * something about: PAID orders only (D9 — a PENDING one is paid or expires
  * first), a live runner, no open change already (D10 — cancel it first), the
  * deadline (D12), and no race result yet (a time recorded in one category
- * cannot be moved to another).
+ * cannot be moved to another). A couple category, on either side, is refused
+ * right after the live-runner check (COUPLE_CATEGORY_PLAN.md Q2).
  */
 export function canChangeCategory(input: {
   orderStatus: string;
@@ -178,6 +181,9 @@ export function canChangeCategory(input: {
   event: DeadlineEvent;
   fromCategoryId?: string;
   toCategoryId?: string;
+  /** The runner's category, and the one asked for, when either is a couple (COUPLE_CATEGORY_PLAN.md Q2). */
+  fromCouple?: boolean;
+  toCouple?: boolean;
   now?: Date;
 }): ChangeEligibility {
   const refuse = (reason: ChangeRefusal, message: string): ChangeEligibility => ({
@@ -192,6 +198,10 @@ export function canChangeCategory(input: {
     );
   }
   if (input.runnerRemoved) return refuse('RUNNER_REMOVED', 'This runner has been removed from the order.');
+  // A couple is the order (D11): moving one partner would part it, and v1
+  // moves no couple at all (Q2). Replacing a partner is an edit instead.
+  const couple = coupleChangeError({ groupSize: input.fromCouple ? 2 : 1 }, { groupSize: input.toCouple ? 2 : 1 });
+  if (couple) return refuse('COUPLE', couple);
   if (input.hasOpenChange) {
     return refuse(
       'OPEN_CHANGE',

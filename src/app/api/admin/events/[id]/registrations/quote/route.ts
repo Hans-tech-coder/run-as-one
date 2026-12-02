@@ -18,6 +18,7 @@ import prisma from '@/lib/db';
 import { can, getActor } from '@/lib/actor';
 import { priceCheckout } from '@/lib/checkout-pricing';
 import { ADD_ON_ORDER } from '@/lib/add-on-stock';
+import { participantGroupError } from '@/lib/category-group';
 import { PAYMENT_METHODS } from '@/lib/registration-codes';
 import { participantCategoryError } from '@/lib/registration-gate';
 import { participantCountError } from '@/lib/order-size';
@@ -49,10 +50,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'Send the order as JSON.' }, { status: 400 });
   }
 
-  // The two checks priceCheckout leans on having passed: a sane size, and
-  // every runner in one of this race's own options (else it prices ₱0).
+  // What priceCheckout leans on having passed: a sane size, every runner in
+  // one of this race's own options (else it prices ₱0), and a couple whole.
   const participants = body.participants;
-  const problem = participantCountError(participants) ?? participantCategoryError(participants, event.categories);
+  const problem =
+    participantCountError(participants) ??
+    participantCategoryError(participants, event.categories) ??
+    participantGroupError(participants, event.categories);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
   const pricing = await priceCheckout(event, {

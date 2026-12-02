@@ -1,4 +1,5 @@
 import { asSeller } from './add-ons';
+import { COUPLE_GROUP_SIZE, isCouple } from './category-group';
 import { DISCOUNT_TYPES, DISCOUNT_TYPE_LABELS, asDiscountType } from './discount';
 import {
   DELIVERY_ZONES,
@@ -58,6 +59,8 @@ export interface StatementCategory extends SizableCategory {
   id: string;
   name: string;
   price: number;
+  /** 2 for a couple category (lib/category-group.ts): its rows say how many couples. */
+  groupSize?: number;
   sortOrder: number;
   bibMedalOfId: string | null;
 }
@@ -352,6 +355,19 @@ function compareCategories(a: StatementCategory, b: StatementCategory): number {
   return a.id.localeCompare(b.id);
 }
 
+/**
+ * " · 3 couples" after a couple category's row (COUPLE_CATEGORY_PLAN.md). The
+ * row still counts runners at the per-runner price, so it sums like every
+ * other; the label says what they were sold as. A fixed promotion's odd
+ * centavo can put two partners on two rows, and a row with an odd count
+ * says only that it is a couple category.
+ */
+function coupleNote(category: StatementCategory | null, runners: number): string {
+  if (!isCouple(category)) return '';
+  const couples = runners / COUPLE_GROUP_SIZE;
+  return Number.isInteger(couples) ? ` · ${couples} ${couples === 1 ? 'couple' : 'couples'}` : ' · couple';
+}
+
 type CategoryAccumulator = {
   category: StatementCategory | null;
   complimentary: boolean;
@@ -605,11 +621,8 @@ export function buildRemittanceStatement(input: BuildRemittanceStatementInput): 
     })
     .map(([key, row]): RemittanceStatementCategoryRow => {
       const categoryName = row.complimentary ? 'Complimentary / Pacer' : row.category!.name;
-      const label = row.complimentary
-        ? 'Complimentary / Pacer'
-        : row.promoCode
-          ? `${categoryName} (promo ${row.promoCode})`
-          : categoryName;
+      const named = row.promoCode ? `${categoryName} (promo ${row.promoCode})` : categoryName;
+      const label = row.complimentary ? 'Complimentary / Pacer' : `${named}${coupleNote(row.category, row.runners)}`;
       return {
         key,
         label,

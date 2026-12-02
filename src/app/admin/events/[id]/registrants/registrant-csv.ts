@@ -71,7 +71,7 @@ export const csvPhone = (value: unknown): string => {
 export const REGISTRANT_CSV_HEADERS = [
   'Runner Ref', 'Order Ref', 'Registered At', 'First Name', 'Last Name', 'Email', 'Phone', 'Gender', 'Birthdate',
   'Guardian Name', 'Guardian Relationship', 'Guardian Consent At',
-  'Category', 'Changed From', 'Kit Changed', 'Distance', 'Shirt Size', 'Emergency Contact', 'Emergency Phone',
+  'Category', 'Couple With', 'Changed From', 'Kit Changed', 'Distance', 'Shirt Size', 'Emergency Contact', 'Emergency Phone',
   'Running Community', 'Medical Conditions', 'Home Address', 'Province', 'Logistics Method', 'Delivery Area', 'Delivery Address', 'Logistics Note',
   'Payment Method', 'Paid To', 'Pacer', 'Promo Code', 'Promo Price Held From', 'Order Discount', 'Order Total',
   'Entry Price', 'Runner Discount', 'Registration Fee', 'Add-on Items', 'Add-ons', 'Admin Fee', 'Delivery Fee', 'Transaction Fee',
@@ -116,6 +116,10 @@ function registrantCsvRow(runner: any): string {
     csvField(runner.guardianRelationshipLabel || ''),
     csvField(runner.guardianConsentAtLabel || ''),
     csvField(runner.category),
+    // The partner on a couple entry; blank for everyone else. The money
+    // columns stay per runner, so a couple's two Runner Totals add up to the
+    // order like any group's.
+    csvField(runner.isCouple ? runner.couplePartner ?? '' : ''),
     // A category change (CATEGORY_CHANGE_PLAN.md D7), read as the Category
     // cell reads it: where the runner started, and what the kit gained and
     // lost against it. Blank for a runner who never moved, or moved back.

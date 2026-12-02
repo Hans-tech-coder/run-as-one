@@ -8,6 +8,10 @@
  * their state. Each hook makes the request and hands the removed ids back
  * through `onDeleted`, so the table stays the one owner of its runners and its
  * selection.
+ *
+ * A couple is removed whole (COUPLE_CATEGORY_PLAN.md D11): Delete on either
+ * partner's row names both and removes both in one request, and a selection
+ * holding one partner alone is refused by the route with the sentence shown.
  */
 
 import React, { useState } from 'react';
@@ -67,7 +71,7 @@ export function useDeleteRegistrantModal({
   onDeleted,
 }: {
   runners: RegistrantRow[];
-  onDeleted: (runnerId: string) => void;
+  onDeleted: (runnerIds: string[]) => void;
 }) {
   // Shadows window.alert on purpose — see AlertProvider.
   const { alert } = useAlert();
@@ -98,15 +102,22 @@ export function useDeleteRegistrantModal({
 
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/admin/runners/${deletingRunner.id}`, {
-        method: 'DELETE',
-      });
+      const partnerId: string | null = deletingRunner.couplePartnerId ?? null;
+      const ids = partnerId ? [deletingRunner.id, partnerId] : [deletingRunner.id];
+      const res = partnerId
+        ? await fetch('/api/admin/runners/bulk-delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ runnerIds: ids }),
+          })
+        : await fetch(`/api/admin/runners/${deletingRunner.id}`, { method: 'DELETE' });
 
       if (res.ok) {
-        onDeleted(deletingRunner.id);
+        onDeleted(ids);
         closeDeleteModal();
       } else {
-        alert('Failed to delete runner');
+        const body = await res.json().catch(() => ({}));
+        alert(typeof body.error === 'string' && res.status === 409 ? body.error : 'Failed to delete runner');
       }
     } catch (e) {
       console.error(e);
@@ -120,7 +131,9 @@ export function useDeleteRegistrantModal({
     open: openDeleteModal,
     modalProps: {
       runner: deletingRunner,
-      emptied: deletingRunner ? ordersEmptiedBy(runners, [deletingRunner.id]) : { pending: [], paid: [] },
+      emptied: deletingRunner
+        ? ordersEmptiedBy(runners, [deletingRunner.id, ...(deletingRunner.couplePartnerId ? [deletingRunner.couplePartnerId] : [])])
+        : { pending: [], paid: [] },
       isOpen: isDeleteOpen,
       isClosing: isDeleteClosing,
       isDeleting,
@@ -152,14 +165,20 @@ export function DeleteRegistrantModal({
         className={`t-modal admin-modal-panel w-full max-w-md bg-[var(--dash-panel-solid)] border border-[var(--status-danger)]/20 rounded-panel shadow-2xl p-6 max-sm:p-4 flex flex-col gap-6 ${isDeleteOpen ? 'is-open' : ''} ${isDeleteClosing ? 'is-closing' : ''}`}
       >
         <div className="admin-modal-body flex flex-col gap-2">
-          <h3 id="delete-registrant-title" className="text-xl font-semibold text-primary">Delete Registrant</h3>
+          <h3 id="delete-registrant-title" className="text-xl font-semibold text-primary">
+            {deletingRunner?.couplePartnerId ? 'Delete Couple' : 'Delete Registrant'}
+          </h3>
           <p className="text-secondary text-sm leading-relaxed [overflow-wrap:anywhere]">
-            Are you sure you want to delete {deletingRunner?.name}? They will be removed from the registrants list, the counts and exports. This cannot be undone from the dashboard.
+            {deletingRunner?.couplePartnerId
+              ? `${deletingRunner.name} and ${deletingRunner.couplePartner} are registered as a couple, so both are deleted together. They will be removed from the registrants list, the counts and exports. This cannot be undone from the dashboard.`
+              : `Are you sure you want to delete ${deletingRunner?.name}? They will be removed from the registrants list, the counts and exports. This cannot be undone from the dashboard.`}
           </p>
-          <EmptiedOrdersNote {...emptied} single />
+          <EmptiedOrdersNote {...emptied} single={!deletingRunner?.couplePartnerId} />
           {deletingRunner?.status === 'PAID' && (
             <p className="m-0 rounded-panel border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/10 px-3 py-2 text-sm leading-relaxed text-primary">
-              This runner paid. Deleting keeps their money in the revenue while the count falls. To give the money back, use Refund Runner instead.
+              {deletingRunner?.couplePartnerId
+                ? 'This couple paid. Deleting keeps their money in the revenue while the count falls. To give the money back, use Refund Couple instead.'
+                : 'This runner paid. Deleting keeps their money in the revenue while the count falls. To give the money back, use Refund Runner instead.'}
             </p>
           )}
         </div>
@@ -228,7 +247,8 @@ export function useBulkDeleteModal({
         onDeleted(runnerIds);
         closeBulkDeleteModal();
       } else {
-        alert('Failed to delete selected runners');
+        const body = await res.json().catch(() => ({}));
+        alert(typeof body.error === 'string' && res.status === 409 ? body.error : 'Failed to delete selected runners');
       }
     } catch (e) {
       console.error(e);

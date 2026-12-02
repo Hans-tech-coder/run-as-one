@@ -24,6 +24,7 @@ import {
   type RunnerAddress,
 } from '@/lib/runner-address';
 import { cancelEmptiedOrders, emptiedOrderAudit } from '@/lib/pending-expiry';
+import { partedCoupleError } from '@/lib/category-group';
 
 /**
  * Editing and removing one runner on an order.
@@ -37,6 +38,10 @@ import { cancelEmptiedOrders, emptiedOrderAudit } from '@/lib/pending-expiry';
  * same transaction and hands back its promo (`cancelEmptiedOrders`), so an
  * empty order never sits in the queue holding a slot. A PAID order is left for
  * a person to settle (UNPAID_ORDERS_PLAN.md Batch 5).
+ *
+ * **Half a couple is never removed** (COUPLE_CATEGORY_PLAN.md D11): one
+ * partner alone is refused here, and both go together through `bulk-delete`.
+ * Replacing a partner is an edit of their details, which stays allowed.
  */
 
 /** The columns an organizer can edit, in the order the trail lists them. */
@@ -305,6 +310,13 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     if (!can(actor, 'registration:delete', reach)) {
       return NextResponse.json({ error: 'Runner not found' }, { status: 404 });
     }
+
+    const orderRunners = await db.runner.findMany({
+      where: { registrationId: runner.registrationId, deletedAt: null },
+      select: { id: true, firstName: true, lastName: true, category: { select: { id: true, groupSize: true } } },
+    });
+    const parted = partedCoupleError([orderRunners], new Set([id]));
+    if (parted) return NextResponse.json({ error: parted }, { status: 409 });
 
     const ref = runnerRef(
       runner.registration.orderRef,

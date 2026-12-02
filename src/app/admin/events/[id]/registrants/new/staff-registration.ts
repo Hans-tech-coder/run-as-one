@@ -10,11 +10,19 @@
 
 import { EMPTY_RUNNER_ADDRESS, type RunnerAddress } from '@/lib/runner-address';
 import type { AddOnPick } from '@/lib/add-ons';
+import { COUPLE_GROUP_SIZE, isCouple } from '@/lib/category-group';
 import { composeDeliveryAddress, EMPTY_DELIVERY_ADDRESS } from '@/app/events/[slug]/register/delivery-address';
 import { withResolvedAddresses } from '@/app/events/[slug]/register/RunnerAddressFields';
 
-/** A category as the form offers it: open now, `slotsLeft` null when it has no cap. */
-export type StaffCategory = { id: string; name: string; price: number; inclusions: string[]; slotsLeft: number | null };
+/** A category as the form offers it: open now, `slotsLeft` null when it has no cap. `price` is per runner. */
+export type StaffCategory = {
+  id: string;
+  name: string;
+  price: number;
+  groupSize: number;
+  inclusions: string[];
+  slotsLeft: number | null;
+};
 
 /** An add-on as the form offers it: on sale now, open to `categoryIds` (empty = all). */
 export type StaffAddOn = {
@@ -132,6 +140,69 @@ export function withoutRunner(runners: StaffRunner[], removed: number): StaffRun
       if (same === removed) return { ...runner, addressSameAs: index === 0 ? null : 0 };
       return { ...runner, addressSameAs: same > removed ? same - 1 : same };
     });
+}
+
+/** The runner moved to a category, without the add-ons it is not offered; the price follows. */
+function inCategory(runner: StaffRunner, categoryId: string, addOns: readonly StaffAddOn[]): StaffRunner {
+  return {
+    ...runner,
+    categoryId,
+    addOns: runner.addOns.filter(pick => {
+      const item = addOns.find(a => a.id === pick.addOnId);
+      return item && (item.categoryIds.length === 0 || item.categoryIds.includes(categoryId));
+    }),
+  };
+}
+
+/** The couple category the order is in, or undefined. Runner 1 speaks for both (participantGroupError). */
+export function coupleCategoryOf(runners: readonly StaffRunner[], categories: readonly StaffCategory[]): StaffCategory | undefined {
+  const category = categories.find(c => c.id === runners[0]?.categoryId);
+  return isCouple(category) ? category : undefined;
+}
+
+/** The first two runners, with a blank Runner 2 when there is none yet. */
+export function asCouple(runners: readonly StaffRunner[], categoryId: string): StaffRunner[] {
+  return [runners[0], runners[1] ?? emptyRunner(1, categoryId)];
+}
+
+/** Whether nothing was typed for this runner: what a blank one starts with is not counted. */
+function isUntouched(runner: StaffRunner): boolean {
+  const { key, categoryId, addressSameAs, emailSameAsFirst, emergencySameAsFirst, addOns, ...typed } = runner;
+  void [key, categoryId, addressSameAs, emailSameAsFirst, emergencySameAsFirst];
+  return addOns.length === 0 && Object.values(typed).every(value => !value);
+}
+
+/**
+ * The runners once `categoryId` is picked on card `index`. Solo to solo moves
+ * that card alone; a couple on either side moves the whole order, because a
+ * couple order is exactly two runners in one category (lib/category-group.ts).
+ * Leaving a couple drops Runner 2 only when nothing was typed for them. The
+ * website's wizards follow the same rule (useRunners.ts).
+ */
+export function withCategoryPicked(
+  runners: readonly StaffRunner[],
+  index: number,
+  categoryId: string,
+  event: Pick<StaffEvent, 'categories' | 'addOns'>,
+): StaffRunner[] {
+  const move = (runner: StaffRunner) => inCategory(runner, categoryId, event.addOns);
+  if (isCouple(event.categories.find(c => c.id === categoryId))) return asCouple(runners, categoryId).map(move);
+  if (coupleCategoryOf(runners, event.categories)) {
+    return runners.filter((runner, i) => i === 0 || !isUntouched(runner)).map(move);
+  }
+  return runners.map((runner, i) => (i === index ? move(runner) : runner));
+}
+
+/** Who picking a couple would take off the order: everyone past Runner 2. */
+export function droppedByCouple(runners: readonly StaffRunner[]): string {
+  return runners
+    .slice(COUPLE_GROUP_SIZE)
+    .map((runner, i) => {
+      const name = `${runner.firstName} ${runner.lastName}`.trim();
+      const card = `Runner ${COUPLE_GROUP_SIZE + i + 1}`;
+      return name ? `${card} (${name})` : card;
+    })
+    .join(', ');
 }
 
 /** The runners as the routes read `participants`: each with its resolved home address. */

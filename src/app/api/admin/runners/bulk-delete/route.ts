@@ -4,6 +4,7 @@ import { can, getActor } from '@/lib/actor';
 import { recordAudit } from '@/lib/audit';
 import { runnerRef } from '@/lib/order-ref';
 import { cancelEmptiedOrders, emptiedOrderAudit } from '@/lib/pending-expiry';
+import { partedCoupleError } from '@/lib/category-group';
 
 /**
  * Removing several runners at once from the registrants table.
@@ -16,6 +17,9 @@ import { cancelEmptiedOrders, emptiedOrderAudit } from '@/lib/pending-expiry';
  * A PENDING order left with no live runner is cancelled in the same
  * transaction, with its promo handed back, exactly as the single delete does
  * (`cancelEmptiedOrders`, UNPAID_ORDERS_PLAN.md Batch 5).
+ *
+ * A couple goes whole or not at all (COUPLE_CATEGORY_PLAN.md D11): a request
+ * naming one partner without the other is refused, and nothing is removed.
  */
 export async function POST(request: Request) {
   try {
@@ -63,6 +67,15 @@ export async function POST(request: Request) {
     if (unauthorizedRunners.length > 0) {
       return NextResponse.json({ error: 'Unauthorized to delete some runners' }, { status: 401 });
     }
+
+    const orderRunners = await db.runner.findMany({
+      where: { registrationId: { in: [...new Set(runners.map(runner => runner.registrationId))] }, deletedAt: null },
+      select: { id: true, registrationId: true, firstName: true, lastName: true, category: { select: { id: true, groupSize: true } } },
+    });
+    const byOrder = new Map<string, typeof orderRunners>();
+    for (const runner of orderRunners) byOrder.set(runner.registrationId, [...(byOrder.get(runner.registrationId) ?? []), runner]);
+    const parted = partedCoupleError([...byOrder.values()], new Set(runners.map(runner => runner.id)));
+    if (parted) return NextResponse.json({ error: parted }, { status: 409 });
 
     const removedAt = new Date();
     const cancelled = await db.$transaction(async tx => {

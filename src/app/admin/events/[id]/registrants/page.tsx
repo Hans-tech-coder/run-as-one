@@ -18,7 +18,7 @@ import { buildRegistrantRows, type DuplicateRef } from './registrant-rows';
 import { coverage, findLiveMatches, runnerKey } from '@/lib/runner-match';
 import { ADD_ON_LINES_READ } from '@/lib/add-ons';
 import { FIRST_MOVE } from '@/lib/paid-runners';
-import { refundsForEvent } from '@/lib/refund-store';
+import { refundsForEvent } from '@/lib/refund-read';
 import RefundsList from './RefundsList';
 import { PaidToAccountsProvider } from './paid-to';
 import { approvedCommunityNames } from '@/lib/running-community-store';

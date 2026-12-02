@@ -23,6 +23,7 @@ import { splitOrderMoney } from '@/lib/runner-money';
 import { FIRST_MOVE, paidMoneyRunner } from '@/lib/paid-runners';
 import { ADD_ON_LINES_READ, addOnItemLabel, addOnItemsText } from '@/lib/add-ons';
 import { isActiveRefund } from '@/lib/refund';
+import { isCouple, partnerOf } from '@/lib/category-group';
 
 /**
  * One row per live runner, as the registrants table, its cards, the detail
@@ -180,6 +181,14 @@ export function buildRegistrantRows({
         distance: runner.category.distance,
         // Its id too, so the Change category modal can mark the current option.
         categoryId: runner.categoryId,
+        // A couple (COUPLE_CATEGORY_PLAN.md): the Couple tag, the partner it
+        // names, and the row actions that must take both or neither.
+        isCouple: isCouple(runner.category),
+        couplePartnerId: partnerOf(reg.runners, runner.id)?.id ?? null,
+        couplePartner: (() => {
+          const partner = partnerOf(reg.runners, runner.id);
+          return partner ? `${partner.firstName} ${partner.lastName}` : null;
+        })(),
         // Every category change this runner has had, oldest first
         // (CATEGORY_CHANGE_PLAN.md D1): the badge, the Kit changed chip and
         // the detail modal's history all read them, through

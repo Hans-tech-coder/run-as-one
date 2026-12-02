@@ -7,24 +7,22 @@ import { Plus } from 'lucide-react';
 import BusyLabel from '@/components/ui/BusyLabel';
 import { MAX_RUNNERS_PER_ORDER } from '@/lib/order-size';
 import { defaultDeliveryZone, deliveryProvinceOf, needsDeliveryZoneChoice } from '@/app/events/[slug]/register/delivery';
-import { hasErrors, validateRunner, validateRunners, type RunnerErrors, type RunnerField } from '@/app/events/[slug]/register/validation';
+import { hasErrors, validateRunners, type RunnerField } from '@/app/events/[slug]/register/validation';
 import { staffError } from '../reference-held';
 import StaffRunnerFields, { staffFieldId } from './StaffRunnerFields';
 import StaffOrderPanel, { ORDER_FIELD_IDS, type OrderErrors } from './StaffOrderPanel';
 import StaffTotalPanel from './StaffTotalPanel';
 import {
   deliveryAddressFor,
-  emptyRunner,
   resolvedRunners,
   orderFormData,
   toParticipants,
-  withoutRunner,
   type Kit,
   type OrderDraft,
   type Quote,
   type StaffEvent,
-  type StaffRunner,
 } from './staff-registration';
+import { useStaffRunners } from './useStaffRunners';
 
 /**
  * The staff registration form (STAFF_REGISTRATION_PLAN.md step 4): a
@@ -72,8 +70,20 @@ export default function StaffRegistrationForm({
   canValidate: boolean;
 }) {
   const router = useRouter();
-  const soleCategory = event.soleCategoryId;
-  const [runners, setRunners] = useState<StaffRunner[]>(() => [emptyRunner(0, soleCategory)]);
+  // The wizard's checks read these parts of the event; every add-on here is
+  // on sale now (the page passes only those), the checkout re-reads its stock.
+  const validatedEvent = useMemo(
+    () => ({
+      eventType: event.eventType,
+      date: event.date,
+      categories: event.categories,
+      addOns: event.addOns.map(item => ({ ...item, active: true, soldBy: 'ORGANIZER', stockLimit: null, salesCloseAt: null })),
+    }),
+    [event],
+  );
+
+  const { runners, runnerErrors, setRunnerErrors, couple, changeRunner, changeCategory, addRunner, removeRunner, checkField } =
+    useStaffRunners(event, validatedEvent);
   const [kit, setKitState] = useState<Kit>(() => ({
     method: event.pickup ? 'PICKUP' : 'DELIVERY',
     zone: defaultDeliveryZone(event) ?? '',
@@ -92,7 +102,6 @@ export default function StaffRegistrationForm({
   const [promoInput, setPromoInput] = useState('');
   // Clubs written in on this form, shared across its runners.
   const [addedCommunities, setAddedCommunities] = useState<string[]>([]);
-  const [runnerErrors, setRunnerErrors] = useState<RunnerErrors[]>([]);
   const [orderErrors, setOrderErrors] = useState<OrderErrors>({});
   const [summary, setSummary] = useState<SummaryItem[]>([]);
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -107,18 +116,6 @@ export default function StaffRegistrationForm({
 
   const setKit = (patch: Partial<Kit>) => setKitState(current => ({ ...current, ...patch }));
   const setOrder = (patch: Partial<OrderDraft>) => setOrderState(current => ({ ...current, ...patch }));
-
-  // The wizard's checks read these parts of the event; every add-on here is
-  // on sale now (the page passes only those), the checkout re-reads its stock.
-  const validatedEvent = useMemo(
-    () => ({
-      eventType: event.eventType,
-      date: event.date,
-      categories: event.categories,
-      addOns: event.addOns.map(item => ({ ...item, active: true, soldBy: 'ORGANIZER', stockLimit: null, salesCloseAt: null })),
-    }),
-    [event],
-  );
 
   // What the price depends on, and nothing else, so typing a name never
   // re-asks the server.
@@ -184,32 +181,6 @@ export default function StaffRegistrationForm({
       setQuoting(false);
     };
   }, [pricedKey, allCategorized, event.id, requote]);
-
-  const changeRunner = (index: number, patch: Partial<StaffRunner>) => {
-    setRunners(current => current.map((runner, i) => (i === index ? { ...runner, ...patch } : runner)));
-    setRunnerErrors(current => {
-      if (!current[index]) return current;
-      const next = [...current];
-      const cleared = { ...next[index] };
-      for (const field of Object.keys(patch)) delete cleared[field as RunnerField];
-      next[index] = cleared;
-      return next;
-    });
-  };
-
-  // One field, checked as staff leave it, with the save's own rule — only a
-  // filled one, so tabbing through an empty form does not paint it red.
-  const checkField = (index: number, field: RunnerField) => {
-    const runner = resolvedRunners(runners)[index];
-    const value = runner?.[field as keyof StaffRunner];
-    if (typeof value !== 'string' || value.trim() === '') return;
-    const message = validateRunner(runner, validatedEvent)[field];
-    setRunnerErrors(current => {
-      const next = [...current];
-      next[index] = { ...next[index], [field]: message };
-      return next;
-    });
-  };
 
   const showSummary = (items: SummaryItem[]) => {
     setSummary(items);
@@ -354,20 +325,19 @@ export default function StaffRegistrationForm({
             onAddCommunity={name => setAddedCommunities(current => (current.includes(name) ? current : [...current, name]))}
             onCheck={field => checkField(index, field)}
             errors={runnerErrors[index] ?? {}}
+            couple={couple}
             onChange={patch => changeRunner(index, patch)}
-            onRemove={() => {
-              setRunners(current => withoutRunner(current, index));
-              setRunnerErrors(current => current.filter((_, i) => i !== index));
-            }}
+            onCategory={categoryId => void changeCategory(index, categoryId)}
+            onRemove={() => removeRunner(index)}
           />
         ))}
       </div>
 
-      {runners.length < MAX_RUNNERS_PER_ORDER && (
+      {!couple && runners.length < MAX_RUNNERS_PER_ORDER && (
         <button
           type="button"
           className="btn-light inline-flex items-center justify-center gap-2 self-start min-h-11"
-          onClick={() => setRunners(current => [...current, emptyRunner(current.length, soleCategory)])}
+          onClick={addRunner}
           disabled={saving}
         >
           <Plus size={16} aria-hidden="true" />
@@ -390,6 +360,7 @@ export default function StaffRegistrationForm({
 
       <StaffTotalPanel
         runnerCount={runners.length}
+        isCouple={couple !== null}
         promoInput={promoInput}
         setPromoInput={setPromoInput}
         appliedCode={order.promoCode}

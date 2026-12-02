@@ -15,6 +15,7 @@ import { formatPesos } from '@/lib/money';
 import { SHIRT_SIZE_CHART, shouldAskShirtSize } from '@/lib/shirt-size';
 import { sellsPackages } from '@/lib/event-type';
 import { addOnChoices } from '@/lib/add-ons';
+import { COUPLE_PRICE_LABEL, isCouple, unitPrice, unitsLeft } from '@/lib/category-group';
 import {
   GUARDIAN_NAME_PLACEHOLDER,
   GUARDIAN_RELATIONSHIPS,
@@ -25,7 +26,7 @@ import {
 } from '@/lib/minor-consent';
 import type { RunnerAddress, RunnerAddressField } from '@/lib/runner-address';
 import { runnerFieldId, type RunnerErrors, type RunnerField } from '@/app/events/[slug]/register/validation';
-import type { StaffEvent, StaffRunner } from './staff-registration';
+import type { StaffCategory, StaffEvent, StaffRunner } from './staff-registration';
 import { CopiedField, SameAsFirst, TextField } from './staff-runner-parts';
 
 export { addressFieldId, staffFieldId } from './staff-runner-parts';
@@ -54,6 +55,17 @@ const RELATIONSHIP_OPTIONS = GUARDIAN_RELATIONSHIPS.map(value => ({
   label: GUARDIAN_RELATIONSHIP_LABELS[value],
 }));
 
+/** One entry's price and what is left, in couples for a couple category. */
+function categoryHint(category: StaffCategory): string {
+  const couple = isCouple(category);
+  const price = formatPesos(unitPrice(category));
+  const left = unitsLeft(category.slotsLeft, category.groupSize);
+  return [
+    couple ? `${price} ${COUPLE_PRICE_LABEL.toLowerCase()}` : price,
+    ...(left === null ? [] : [`${left} ${couple ? 'couple' : 'slot'}${left === 1 ? '' : 's'} left`]),
+  ].join(' · ');
+}
+
 export default function StaffRunnerFields({
   index,
   count,
@@ -64,7 +76,9 @@ export default function StaffRunnerFields({
   onAddCommunity,
   onCheck,
   errors,
+  couple,
   onChange,
+  onCategory,
   onRemove,
 }: {
   index: number;
@@ -79,7 +93,10 @@ export default function StaffRunnerFields({
   /** Check one field as staff leave it (the email, the two phones). */
   onCheck: (field: RunnerField) => void;
   errors: RunnerErrors;
+  /** The couple category this order is in: exactly these two runners, one picker. */
+  couple: StaffCategory | null;
   onChange: (patch: Partial<StaffRunner>) => void;
+  onCategory: (categoryId: string) => void;
   onRemove: () => void;
 }) {
   const packages = sellsPackages(event);
@@ -120,7 +137,7 @@ export default function StaffRunnerFields({
           Runner {index + 1}
           {index === 0 && count > 1 && <span className="text-sm font-normal text-secondary"> · order contact</span>}
         </h2>
-        {count > 1 && (
+        {count > 1 && !couple && (
           <button type="button" onClick={onRemove} className="btn-cancel inline-flex items-center gap-1.5 min-h-11">
             <Trash2 size={16} aria-hidden="true" />
             Remove Runner {index + 1}
@@ -129,29 +146,21 @@ export default function StaffRunnerFields({
       </div>
 
       <div className="admin-panel-content flex flex-col gap-6">
-        <AdminSelect
-          id={runnerFieldId(index, 'categoryId')}
-          label={packages ? 'Package' : 'Race Category'}
-          listboxLabel={packages ? 'Packages' : 'Race categories'}
-          value={runner.categoryId}
-          placeholder={packages ? 'Choose a package' : 'Choose a category'}
-          options={event.categories.map(category => ({
-            value: category.id,
-            label: category.name,
-            hint: category.slotsLeft === null ? formatPesos(category.price) : `${formatPesos(category.price)} · ${category.slotsLeft} ${category.slotsLeft === 1 ? 'slot' : 'slots'} left`,
-          }))}
-          error={errors.categoryId}
-          // Add-ons not open to the new category go; the price follows.
-          onChange={categoryId =>
-            onChange({
-              categoryId,
-              addOns: runner.addOns.filter(p => {
-                const item = event.addOns.find(a => a.id === p.addOnId);
-                return item && (item.categoryIds.length === 0 || item.categoryIds.includes(categoryId));
-              }),
-            })
-          }
-        />
+        {couple && index > 0 ? (
+          <CopiedField label={packages ? 'Package' : 'Race Category'} value={couple.name} />
+        ) : (
+          <AdminSelect
+            id={runnerFieldId(index, 'categoryId')}
+            label={packages ? 'Package' : 'Race Category'}
+            listboxLabel={packages ? 'Packages' : 'Race categories'}
+            value={runner.categoryId}
+            placeholder={packages ? 'Choose a package' : 'Choose a category'}
+            options={event.categories.map(category => ({ value: category.id, label: category.name, hint: categoryHint(category) }))}
+            hint={couple ? 'One price for both runners. Fill in the second runner below.' : undefined}
+            error={errors.categoryId}
+            onChange={onCategory}
+          />
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <TextField index={index} field="firstName" label="First Name" value={runner.firstName} error={errors.firstName} upper onChange={firstName => onChange({ firstName })} />

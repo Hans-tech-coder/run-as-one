@@ -5,6 +5,8 @@ import {
   quoteRefund,
   readEntryAmount,
   refundBlockedBy,
+  refundTotal,
+  sumQuotes,
   type RefundQuoteRunner,
 } from '../src/lib/refund';
 import { splitOrderMoney, type MoneyOrder } from '../src/lib/runner-money';
@@ -183,6 +185,41 @@ function identity(label: string, s: ReturnType<typeof settle>) {
   });
   identity('mixed', mixed);
   same('owed to organizer for Run As One add-on', mixed.balance, 20000);
+}
+
+// A couple (COUPLE_CATEGORY_PLAN.md D11): two per-runner quotes, one refund.
+{
+  const couple = (o: Partial<MoneyOrder>, addOns: RefundQuoteRunner['addOns'] = []) => {
+    const runners = [runner('a', 90000, addOns), runner('b', 90000)];
+    const read = order({ subtotal: 180000, platformFee: 10000, ...o });
+    const own = ['a', 'b'].map(id => quoteRefund(read, runners, id, 0)!);
+    return { own, total: sumQuotes(own) };
+  };
+  const plain = couple({ transactionFee: 3001 });
+  same('couple entry', plain.total.suggestedAmount, 180000);
+  same('couple admin fee kept', plain.total.keptAdminFee, 10000);
+  same('couple odd fee kept whole', plain.total.keptTransactionFee, 3001);
+  same('couple amount not editable', plain.total.editable, false);
+  same('couple lowered amount ignored or refused', readEntryAmount('100', plain.total).value === 10000, false);
+
+  const extra = couple({ addOnTotal: 30000 }, [{ unitPrice: 30000, quantity: 1, soldBy: 'ORGANIZER' }]);
+  same('couple add-on counted once', refundTotal(extra.total.suggestedAmount, extra.total), 210000);
+
+  for (const [label, discount] of [['10%', 18000], ['fixed', 10000], ['fixed odd centavo', 10001]] as const) {
+    const off = couple({ discountAmount: discount, discountType: label === '10%' ? 'PERCENTAGE' : 'FIXED' });
+    same(`couple ${label} off once`, off.total.suggestedAmount, 180000 - discount);
+  }
+
+  const free = couple({});
+  same('one free entry is not a free couple', sumQuotes([{ ...free.own[0], freeEntry: true }, free.own[1]]).freeEntry, false);
+  same('one unclear price blocks both', sumQuotes([{ ...free.own[0], priceUnclear: true }, free.own[1]]).priceUnclear, true);
+  same('one quote passes through', sumQuotes([free.own[0]]), free.own[0]);
+
+  // Refunded in turn inside one transaction: the second partner is the last runner.
+  const turn = (type: string, hasPromoPrice: boolean, limit: number | null) =>
+    [false, true].map(lastRunner => promoHandBackFor(type, { hasPromoPrice, share: 5000, lastRunner }, limit));
+  same('couple on a capped %', turn('PERCENTAGE', false, 10), [{ uses: 1, seat: false }, { uses: 1, seat: false }]);
+  same('couple on a sale price', turn('CATEGORY_PRICE', true, null), [{ uses: 0, seat: true }, { uses: 1, seat: true }]);
 }
 
 if (failures > 0) {

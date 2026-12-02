@@ -83,7 +83,7 @@ export default function CategoryGroupField({
       {locked && (
         <p className="flex items-start gap-2 text-xs opacity-70 mt-2 mb-0">
           <Lock size={14} aria-hidden="true" className="shrink-0 mt-0.5" />
-          {`Locked because this ${rowLabel} already has runners or a promotion price. Add a new one to sell the other kind.`}
+          {`Locked because this ${rowLabel} already has runners, a promotion price or a pacer code. Add a new one to sell the other kind.`}
         </p>
       )}
     </div>

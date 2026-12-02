@@ -5,6 +5,7 @@ import { recordAudit } from '@/lib/audit';
 import { CATEGORY_ORDER, RACE_DISTANCE_CATEGORIES } from '@/lib/category-order';
 import { DUPLICATE_BIB_REFUSAL, PACER_DISCOUNT_TYPE, pacerCodeFor, pacerFromInput } from '@/lib/pacer';
 import { PACER_SELECT, pacerBibTaken, pacersForEvent } from '@/lib/pacer-store';
+import { isCouple } from '@/lib/category-group';
 
 /**
  * One event's pacers: the list, and adding one.
@@ -90,7 +91,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         categories: {
           where: RACE_DISTANCE_CATEGORIES,
           orderBy: CATEGORY_ORDER,
-          select: { id: true, name: true, distance: true },
+          select: { id: true, name: true, distance: true, groupSize: true },
         },
       },
     });
@@ -99,6 +100,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
 
     const body = await request.json();
+    // A pacer code is a free entry for one person, and a couple category is
+    // two runners on one order: the code could never be used
+    // (COUPLE_CATEGORY_PLAN.md).
+    if (isCouple(event.categories.find(category => category.id === body?.categoryId))) {
+      return NextResponse.json(
+        { error: 'A pacer code cannot be made on a couple category. Choose a solo category.', field: 'categoryId' },
+        { status: 400 },
+      );
+    }
     const input = pacerFromInput(body, {
       eventCategoryIds: event.categories.map(category => category.id),
       // The Super Admin and admins. Asked of the matrix rather than of the role

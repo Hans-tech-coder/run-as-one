@@ -342,6 +342,26 @@ assertFixture('combined early bird + 5+1 deal, pacer & free-entry seats, and 4XL
   },
 });
 
+// 1b. Couples: rows stay runners x per-runner price, the label says how many couples
+{
+  const COUPLE: StatementCategory = { ...CAT_10K, id: 'cat-couple', name: '10K COUPLE', price: 90000, sortOrder: 2, groupSize: 2 };
+  const pair = (promoPrice: number | null = null) => [makeRunner(COUPLE, { promoPrice }), makeRunner(COUPLE, { promoPrice })];
+  assertFixture('couples beside solo, one on a sale price', {
+    thisPayout: 100000,
+    orders: [
+      makeOrder(pair()),
+      makeOrder(pair()),
+      makeOrder(pair(80000), { subtotal: 180000, discountAmount: 20000, discountType: 'CATEGORY_PRICE', promoCode: 'LOVE' }),
+      makeOrder([makeRunner(CAT_10K)]),
+    ],
+    inspect: s => {
+      const got = s.entries.rows.map(r => `${r.label}:${r.runners}@${r.unitPrice}`).sort();
+      const want = ['10K COUPLE (promo LOVE) · 1 couple:2@80000', '10K COUPLE · 2 couples:4@90000', '10K:1@100000'].sort();
+      return JSON.stringify(got) === JSON.stringify(want) ? [] : [`couple rows ${JSON.stringify(got)} !== ${JSON.stringify(want)}`];
+    },
+  });
+}
+
 // 2. Drifted 3-runner group order (category price raised after checkout, odd centavo share)
 assertFixture('drifted group order recovers exact subtotal and flags drifted rows', {
   thisPayout: 300000,

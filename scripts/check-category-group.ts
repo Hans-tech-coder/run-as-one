@@ -1,8 +1,11 @@
 import {
+  coupleChangeError,
   coupleOf,
   entriesLeftLabel,
   isCouple,
+  partedCoupleError,
   participantGroupError,
+  partnerOf,
   perRunnerPrice,
   readCategoryGroups,
   unitPrice,
@@ -208,6 +211,29 @@ check(
 for (const type of [DISCOUNT_TYPES.FREE_ENTRY, DISCOUNT_TYPES.PACER]) {
   const p = promo({ discountType: type, discountValue: 0, categoryIds: ['c10'], categoryNames: ['10K COUPLE'] });
   check(`${type} refused on a couple`, /solo runner/.test(error(p) ?? ''), true);
+}
+
+// --- Never half a couple (D11, Q2) ---
+{
+  const person = (id: string, category: { id: string; groupSize: number }, deletedAt: Date | null = null) => ({
+    id, firstName: id, lastName: 'CRUZ', category, deletedAt,
+  });
+  const pair = [person('ANA', COUPLE), person('BEN', COUPLE)];
+  const widowed = [person('ANA', COUPLE), person('BEN', COUPLE, new Date())];
+  const solos = [person('CAI', SOLO), person('DAN', SOLO)];
+  check('partner found', partnerOf(pair, 'ANA')?.id, 'BEN');
+  check('a removed partner is none', partnerOf(widowed, 'ANA'), null);
+  check('a removed runner has none', partnerOf(widowed, 'BEN'), null);
+  check('solo group has no partner', partnerOf(solos, 'CAI'), null);
+  check('one partner refused', /ANA CRUZ and BEN CRUZ are registered as a couple/.test(partedCoupleError([pair], new Set(['ANA'])) ?? ''), true);
+  check('both allowed', partedCoupleError([pair], new Set(['ANA', 'BEN'])), undefined);
+  check('a couple already down to one can go', partedCoupleError([widowed], new Set(['ANA'])), undefined);
+  check('solo of a group can go', partedCoupleError([solos], new Set(['CAI'])), undefined);
+  check('half a couple among others refused', Boolean(partedCoupleError([solos, pair], new Set(['CAI', 'BEN']))), true);
+  check('out of couple refused', /cannot be changed/.test(coupleChangeError(COUPLE, SOLO) ?? ''), true);
+  check('couple to couple refused', Boolean(coupleChangeError(COUPLE, COUPLE_B)), true);
+  check('into couple refused', /into a couple/.test(coupleChangeError(SOLO, COUPLE) ?? ''), true);
+  check('solo to solo allowed', coupleChangeError(SOLO, SOLO), undefined);
 }
 
 // --- Slots ---

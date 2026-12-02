@@ -59,6 +59,8 @@ interface RegistrantActionsMenuProps {
    */
   canCorrectPayment: boolean;
   onCorrectPayment: (runnerId: string) => void;
+  /** A couple's runner: refunded and deleted together with the partner (COUPLE_CATEGORY_PLAN.md D11). */
+  isCouple?: boolean;
   /** Refund runner (REFUND_PLAN.md D4): owners and admins, a paid order only. */
   canRefund: boolean;
   onRefund: (runnerId: string) => void;
@@ -99,6 +101,7 @@ export default function RegistrantActionsMenu({
   canDelete,
   canValidate,
   canRefund,
+  isCouple = false,
   onRefund,
   onCancelOrder,
   canCorrectPayment,
@@ -376,7 +379,7 @@ export default function RegistrantActionsMenu({
                 closeMenu();
               }}
             >
-              <Undo2 size={16} aria-hidden="true" /> Refund Runner…
+              <Undo2 size={16} aria-hidden="true" /> {isCouple ? 'Refund Couple…' : 'Refund Runner…'}
             </button>
           </>
         )}
@@ -395,7 +398,7 @@ export default function RegistrantActionsMenu({
             >
               <Undo2 size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
               <span className="flex flex-col">
-                <span>Refund Runner…</span>
+                <span>{isCouple ? 'Refund Couple…' : 'Refund Runner…'}</span>
                 {/* The one line in this menu allowed to wrap: it is a reason,
                     not a label, and the menu's width is fixed (Admin.css). */}
                 <span className="text-xs text-secondary whitespace-normal">
@@ -417,7 +420,7 @@ export default function RegistrantActionsMenu({
                 closeMenu();
               }}
             >
-              <Trash2 size={16} /> Delete
+              <Trash2 size={16} /> {isCouple ? 'Delete Couple' : 'Delete'}
             </button>
           </>
         )}

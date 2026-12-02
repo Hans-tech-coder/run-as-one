@@ -19,7 +19,7 @@ import type { CategoryChangeView } from '@/lib/category-change-view';
 import { LOGISTICS_CHANGE_STATUSES } from '@/lib/logistics-change';
 import type { LogisticsChangeView } from '@/lib/logistics-change-view';
 
-type WithChanges = { category: string; categoryChanges?: CategoryChangeView[] };
+type WithChanges = { category: string; categoryChanges?: CategoryChangeView[]; isCouple?: boolean; couplePartner?: string | null };
 type ChangesOnly = { categoryChanges?: Pick<CategoryChangeView, 'status' | 'proofSubmitted'>[] };
 
 /** All a move is read from — so the client runner list (`client-runners.ts`) reads it by the same rule. */
@@ -143,6 +143,20 @@ export function KitChangedChip({
  * chips that follow from a move — the kit difference, an upgrade still waiting
  * for its payment ("₱400 due · to 10K"), and a refund still owed.
  */
+/**
+ * *Couple* beside a couple category (COUPLE_CATEGORY_PLAN.md): the pair is the
+ * order, so the partner is named rather than left to be found by order ref.
+ * The name shows in full where there is room, in the title on the table.
+ */
+function CoupleChip({ partner, detailed }: { partner: string | null; detailed: boolean }) {
+  const label = partner ? `Couple with ${partner}` : 'Couple, partner no longer on the order';
+  return (
+    <span className={`status-badge info ${detailed ? '[overflow-wrap:anywhere]' : 'whitespace-nowrap'}`} title={label}>
+      {detailed ? label : 'Couple'}
+    </span>
+  );
+}
+
 export function CategoryWithChange({ runner, detailed = false }: { runner: WithChanges; detailed?: boolean }) {
   const move = categoryMove(runner);
   const owed = refundOwed(runner);
@@ -153,6 +167,7 @@ export function CategoryWithChange({ runner, detailed = false }: { runner: WithC
         {runner.category}
         {move && <span className="text-xs font-normal text-[var(--text-muted)]"> (from {move.from})</span>}
       </span>
+      {runner.isCouple && <CoupleChip partner={runner.couplePartner ?? null} detailed={detailed} />}
       {move?.kit.changed && <KitChangedChip kit={move.kit} detailed={detailed} />}
       {upgrade && (
         <span className="status-badge pending" title={`Waiting for payment to move to ${upgrade.toCategory} (${upgrade.changeRef}).`}>

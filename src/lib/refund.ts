@@ -24,8 +24,8 @@
  *   PERCENTAGE and FIXED orders do not set.
  *
  * Pure and free of Prisma, so the modal can show what the route will write and
- * `scripts/check-refund.ts` can prove it without a database. The writes live in
- * `refund-store.ts`.
+ * `scripts/check-refund.ts` can prove it without a database. The reads live in
+ * `refund-read.ts` and the writes in `refund-store.ts`.
  */
 
 import { DISCOUNT_TYPES, asDiscountType, isPricedIn, limitCountsRunners } from './discount';
@@ -138,6 +138,30 @@ export function quoteRefund(
     editable: isBuyXGetYOrder(order),
     freeEntry: money.freeEntry,
     priceUnclear: splitIsGuessing(order, runners, upchargePerRunner),
+  };
+}
+
+/**
+ * A couple's two quotes as the one refund staff make (COUPLE_CATEGORY_PLAN.md
+ * D11): every figure added up. One quote comes back as it is. Two are never
+ * editable, because no Buy X get Y reaches a couple and a lowered total would
+ * have no rule for whose half it came off.
+ */
+export function sumQuotes(quotes: readonly RefundQuote[]): RefundQuote {
+  if (quotes.length === 1) return quotes[0];
+  const sum = (figure: (quote: RefundQuote) => number) => quotes.reduce((total, quote) => total + figure(quote), 0);
+  return {
+    suggestedAmount: sum(q => q.suggestedAmount),
+    discountShare: sum(q => q.discountShare),
+    combinedDiscountShare: sum(q => q.combinedDiscountShare),
+    addOnOrganizerAmount: sum(q => q.addOnOrganizerAmount),
+    addOnRunAsOneAmount: sum(q => q.addOnRunAsOneAmount),
+    keptAdminFee: sum(q => q.keptAdminFee),
+    keptDeliveryFee: sum(q => q.keptDeliveryFee),
+    keptTransactionFee: sum(q => q.keptTransactionFee),
+    editable: false,
+    freeEntry: quotes.every(q => q.freeEntry),
+    priceUnclear: quotes.some(q => q.priceUnclear),
   };
 }
 

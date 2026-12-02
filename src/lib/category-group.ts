@@ -79,6 +79,54 @@ export function coupleOf<T extends Grouped & { id: string }>(categories: readonl
 }
 
 /**
+ * The live other half of this runner's couple, or null: a solo runner, or a
+ * couple already down to one. The order is the pair, so `runners` is one
+ * order's. Refunds and removals ask this, because neither may part a couple.
+ */
+export function partnerOf<T extends { id: string; deletedAt?: Date | null; category: Grouped & { id: string } }>(
+  runners: readonly T[],
+  runnerId: string,
+): T | null {
+  const live = runners.filter(runner => !runner.deletedAt);
+  const runner = live.find(one => one.id === runnerId);
+  if (!runner || !isCouple(runner.category)) return null;
+  return live.find(other => other.id !== runnerId && other.category.id === runner.category.id) ?? null;
+}
+
+/**
+ * Why removing these runners is refused, or undefined: it would leave half a
+ * couple. `orders` is every live runner of each order the removal touches.
+ */
+export function partedCoupleError(
+  orders: readonly (readonly {
+    id: string;
+    firstName: string;
+    lastName: string;
+    category: Grouped & { id: string };
+  }[])[],
+  removedIds: ReadonlySet<string>,
+): string | undefined {
+  for (const runners of orders) {
+    for (const runner of runners) {
+      if (!removedIds.has(runner.id)) continue;
+      const partner = partnerOf(runners, runner.id);
+      if (!partner || removedIds.has(partner.id)) continue;
+      const name = (one: { firstName: string; lastName: string }) => `${one.firstName} ${one.lastName}`;
+      return `${name(runner)} and ${name(partner)} are registered as a couple, so one cannot be removed without the other. Remove both together, or edit a runner's details to replace them.`;
+    }
+  }
+  return undefined;
+}
+
+/** Why a runner cannot move into or out of a couple category (D11, Q2), or undefined. */
+export function coupleChangeError(from: Grouped, to?: Grouped | null): string | undefined {
+  if (isCouple(from)) {
+    return 'This runner is registered as a couple, and a couple category cannot be changed. To replace a partner, edit that runner instead.';
+  }
+  return isCouple(to) ? 'A runner cannot be moved into a couple category.' : undefined;
+}
+
+/**
  * Why these runners cannot be one order, or undefined. Any couple category on
  * the order makes the whole order that couple: exactly two runners, both in it.
  * The caller has already checked that each runner names one of the event's own
@@ -110,7 +158,7 @@ export function participantGroupError(
 
 /** Why a category can no longer move between solo and couple. */
 export function groupSizeLockedError(name: string): string {
-  return `${name} cannot switch between solo and couple any more, because it already has runners or a promotion price. Add a new category instead.`;
+  return `${name} cannot switch between solo and couple any more, because it already has runners, a promotion price or a pacer code. Add a new category instead.`;
 }
 
 export type CategoryGroupField = 'groupSize' | 'price' | 'slotLimit';

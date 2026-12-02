@@ -8,6 +8,8 @@ import { renderMessage, type EmailMessage } from './email-document';
  */
 export function runnerRefundedEmail(refund: {
   runner: { firstName: string; email: string };
+  /** Both partners' names when a couple was refunded: one entry, one amount. */
+  couple?: string | null;
   eventTitle: string;
   orderRef: string;
   amount: number;
@@ -25,7 +27,11 @@ export function runnerRefundedEmail(refund: {
         segments: [
           `Hi ${firstName}, your entry for `,
           { strong: refund.eventTitle },
-          ' has been refunded, and you no longer hold a slot in this race. The platform, transaction and delivery fees are not refundable.',
+          `${
+            refund.couple
+              ? ` has been refunded for both of you. ${refund.couple} no longer hold slots in this race, and the amount below is for the couple.`
+              : ' has been refunded, and you no longer hold a slot in this race.'
+          } The platform, transaction and delivery fees are not refundable.`,
         ],
       },
       { kind: 'heading', text: 'Refund Details' },
