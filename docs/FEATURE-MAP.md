@@ -13,7 +13,7 @@ of searching for them. Generated from the tree, so it cannot drift.
 grep -n "promo" docs/FEATURE-MAP.md
 ```
 
-52 pages · 103 API routes · 180 modules in `src/lib` · 758 files · 130,635 lines
+53 pages · 103 API routes · 182 modules in `src/lib` · 764 files · 132,918 lines
 
 ---
 
@@ -43,7 +43,8 @@ The route, the server component behind it, and the client components beside it.
 | `/admin/marketing` | [`/admin/marketing/page.tsx`](../src/app/admin/marketing/page.tsx) | `PromoActionsMenu.tsx` `PromoCodesClient.tsx` |
 | `/admin/register` | [`/admin/register/page.tsx`](../src/app/admin/register/page.tsx) | `apply-steps.ts` `ContactStep.tsx` `EventStep.tsx` `Optional.tsx` `OrganizationStep.tsx` `ReachUs.tsx` `RegisterClient.tsx` `ServicesQuestion.tsx` `ThankYouPanel.tsx` `useApplicationForm.ts` |
 | `/admin/remittances` | [`/admin/remittances/page.tsx`](../src/app/admin/remittances/page.tsx) | `RemittancesClient.tsx` `SettlementBadge.tsx` |
-| `/admin/remittances/[eventId]` | [`/admin/remittances/[eventId]/page.tsx`](../src/app/admin/remittances/[eventId]/page.tsx) | `ChannelBreakdownPanel.tsx` `RecordRemittanceDialog.tsx` `SettlementClient.tsx` `VoidRemittanceDialog.tsx` |
+| `/admin/remittances/[eventId]` | [`/admin/remittances/[eventId]/page.tsx`](../src/app/admin/remittances/[eventId]/page.tsx) | `ChannelBreakdownPanel.tsx` `RecordRemittanceDialog.tsx` `remittance-dialog-copy.ts` `RemittanceProofField.tsx` `SettlementClient.tsx` `VoidRemittanceDialog.tsx` |
+| `/admin/remittances/[eventId]/statement/[remittanceId]` | [`/admin/remittances/[eventId]/statement/[remittanceId]/page.tsx`](../src/app/admin/remittances/[eventId]/statement/[remittanceId]/page.tsx) | `PrintableStatement.tsx` |
 | `/admin/reset-password/[token]` | [`/admin/reset-password/[token]/page.tsx`](../src/app/admin/reset-password/[token]/page.tsx) | `ResetPasswordClient.tsx` |
 | `/admin/results` | [`/admin/results/page.tsx`](../src/app/admin/results/page.tsx) | `result-columns.tsx` `result-row.ts` `ResultsListClient.tsx` |
 | `/admin/results/[id]` | [`/admin/results/[id]/page.tsx`](../src/app/admin/results/[id]/page.tsx) | `AddRunnerButton.tsx` `certificate-draft.ts` `CertificateSettingsPanel.tsx` `CertificateWorkspacePanel.tsx` `EventDetailsPanel.tsx` `PacerTagModal.tsx` `ResultFormModal.tsx` `results-sheet.ts` `results-upload.ts` `ResultsTableClient.tsx` `ResultsUploaderClient.tsx` `runner-columns.tsx` `runner-row.ts` `RunnerBadges.tsx` `RunnerCards.tsx` `SheetMappingPanel.tsx` `TargetCategoryPicker.tsx` `use-runner-actions.tsx` |
@@ -333,6 +334,8 @@ the file itself.
 | [`registration-form.ts`](../src/lib/registration-form.ts) | Which checkout an event shows its runners. |
 | [`registration-gate.ts`](../src/lib/registration-gate.ts) | Whether an event is taking sign-ups, and why not. |
 | [`registration-window.ts`](../src/lib/registration-window.ts) | The window sign-ups are open in (split out of `registration-gate.ts`, which re-exports it, when the scheduled close landed 2026-11-08). |
+| [`remittance-statement-store.ts`](../src/lib/remittance-statement-store.ts) | Database reads behind a remittance statement (`REMITTANCE_STATEMENT_PLAN.md` Batches 1–3), server-only. |
+| [`remittance-statement.ts`](../src/lib/remittance-statement.ts) | What a remittance statement shows to an organizer, and how its lines reconcile to `settle()` (`REMITTANCE_STATEMENT_PLAN.md` Batch 1), Prisma-free. |
 | [`request-country.ts`](../src/lib/request-country.ts) | — |
 | [`result-status.ts`](../src/lib/result-status.ts) | What a result's status may be, and how it reads. |
 | [`results-ranking.ts`](../src/lib/results-ranking.ts) | How a race's stored ranks are worked out: the overall rank across the whole race, the category rank, and the gender rank within the category, each … |
@@ -387,13 +390,15 @@ when a task touches one, split it before editing rather than after.
 
 | Lines | File |
 | --- | --- |
-| 2431 | [`src/app/admin/marketing/PromoCodesClient.tsx`](../src/app/admin/marketing/PromoCodesClient.tsx) |
+| 2433 | [`src/app/admin/marketing/PromoCodesClient.tsx`](../src/app/admin/marketing/PromoCodesClient.tsx) |
 | 1873 | [`src/app/events/[slug]/register/BankTransferWizardClient.tsx`](../src/app/events/[slug]/register/BankTransferWizardClient.tsx) |
 | 1872 | [`src/app/events/[slug]/register/RegistrationWizardClient.tsx`](../src/app/events/[slug]/register/RegistrationWizardClient.tsx) |
-| 1571 | [`src/lib/discount.ts`](../src/lib/discount.ts) |
+| 1581 | [`src/lib/discount.ts`](../src/lib/discount.ts) |
 | 1179 | [`src/app/admin/settings/SettingsPanels.tsx`](../src/app/admin/settings/SettingsPanels.tsx) |
 | 1017 | [`src/app/admin/team/TeamClient.tsx`](../src/app/admin/team/TeamClient.tsx) |
+| 891 | [`src/lib/remittance-statement.ts`](../src/lib/remittance-statement.ts) |
 | 736 | [`src/lib/pending-expiry.ts`](../src/lib/pending-expiry.ts) |
+| 730 | [`src/app/admin/remittances/[eventId]/statement/[remittanceId]/page.tsx`](../src/app/admin/remittances/[eventId]/statement/[remittanceId]/page.tsx) |
 | 693 | [`src/app/admin/AdminDatePicker.tsx`](../src/app/admin/AdminDatePicker.tsx) |
 | 648 | [`src/lib/email-document.ts`](../src/lib/email-document.ts) |
 | 591 | [`src/lib/registration-gate.ts`](../src/lib/registration-gate.ts) |
@@ -403,7 +408,7 @@ when a task touches one, split it before editing rather than after.
 | 550 | [`src/app/api/admin/events/[id]/update-event.ts`](../src/app/api/admin/events/[id]/update-event.ts) |
 | 541 | [`src/app/api/admin/registrations/[id]/status/route.ts`](../src/app/api/admin/registrations/[id]/status/route.ts) |
 | 525 | [`src/app/admin/events/[id]/registrants/RunnerEditModal.tsx`](../src/app/admin/events/[id]/registrants/RunnerEditModal.tsx) |
-| 520 | [`src/lib/promo-input.ts`](../src/lib/promo-input.ts) |
+| 524 | [`src/lib/promo-input.ts`](../src/lib/promo-input.ts) |
 | 520 | [`src/lib/refund-store.ts`](../src/lib/refund-store.ts) |
 | 518 | [`src/app/admin/DashboardShell.tsx`](../src/app/admin/DashboardShell.tsx) |
 | 509 | [`src/app/admin/communities/CommunitiesClient.tsx`](../src/app/admin/communities/CommunitiesClient.tsx) |
@@ -434,6 +439,5 @@ when a task touches one, split it before editing rather than after.
 | 413 | [`src/lib/category-change.ts`](../src/lib/category-change.ts) |
 | 408 | [`src/lib/audit.ts`](../src/lib/audit.ts) |
 | 406 | [`src/app/events/[slug]/register/validation.ts`](../src/app/events/[slug]/register/validation.ts) |
-| 405 | [`src/app/admin/remittances/[eventId]/RecordRemittanceDialog.tsx`](../src/app/admin/remittances/[eventId]/RecordRemittanceDialog.tsx) |
 | 404 | [`src/app/admin/events/[id]/registrants/RunnerRefundModal.tsx`](../src/app/admin/events/[id]/registrants/RunnerRefundModal.tsx) |
 | 401 | [`src/app/admin/activity/ActivityClient.tsx`](../src/app/admin/activity/ActivityClient.tsx) |

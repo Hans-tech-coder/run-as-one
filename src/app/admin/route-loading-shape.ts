@@ -320,6 +320,11 @@ const PATTERNS: [RegExp, RouteShape][] = [
     /^\/admin\/remittances\/[^/]+$/,
     { metrics: 4, panels: [{ fields: [SETTLEMENT_BREAKDOWN] }], lg: { panels: [{ rows: [LG_SETTLEMENT_BREAKDOWN] }] } },
   ],
+  // A payout's printable remittance statement: one document sheet panel.
+  [
+    /^\/admin\/remittances\/[^/]+\/statement\/[^/]+$/,
+    { panels: [{ fields: [720] }], lg: { panels: [{ rows: [680] }] } },
+  ],
   // A client viewer's race (CLIENT_RACE_PAGE_PLAN.md): four count tiles over
   // Slots, Shirt Sizes and Race Kits. Their heights follow the race's
   // categories and sizes, so these are a two-category race's, measured at 360

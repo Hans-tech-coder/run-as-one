@@ -39,6 +39,10 @@ import {
   type SwitchTotals,
 } from './settlement';
 import { channelBreakdown, type ChannelGroup } from './settlement-channels';
+import {
+  asRemittanceStatement,
+  statementHeaderLabel,
+} from './remittance-statement';
 
 /**
  * The category change statuses settlement reads: the runner has moved. An
@@ -249,22 +253,28 @@ export async function eventSettlement(actor: Actor, eventId: string) {
       discounts: parts._sum.discountAmount ?? 0,
       delivery: parts._sum.deliveryFee ?? 0,
     },
-    remittances: remittances.map(row => ({
-      id: row.id,
-      kind: row.kind,
-      amount: row.amount,
-      paidOn: row.paidOn,
-      method: row.method,
-      reference: row.reference,
-      note: row.note,
-      hasProof: Boolean(row.proof),
-      status: row.status,
-      recordedByName: row.recordedByName,
-      createdAt: row.createdAt.toISOString(),
-      voidedAt: row.voidedAt?.toISOString() ?? null,
-      voidedByName: row.voidedByName,
-      voidReason: row.voidReason,
-    })),
+    remittances: remittances.map(row => {
+      const snap = asRemittanceStatement(row.statement);
+      return {
+        id: row.id,
+        kind: row.kind,
+        amount: row.amount,
+        paidOn: row.paidOn,
+        method: row.method,
+        reference: row.reference,
+        note: row.note,
+        hasProof: Boolean(row.proof),
+        hasStatement: snap !== null,
+        settlementKind: snap?.settlementKind ?? null,
+        payoutLabel: snap ? statementHeaderLabel(snap) : null,
+        status: row.status,
+        recordedByName: row.recordedByName,
+        createdAt: row.createdAt.toISOString(),
+        voidedAt: row.voidedAt?.toISOString() ?? null,
+        voidedByName: row.voidedByName,
+        voidReason: row.voidReason,
+      };
+    }),
   };
 }
 

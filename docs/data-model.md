@@ -501,11 +501,18 @@ shape:
   `amount` in positive centavos, `paidOn` (`YYYY-MM-DD` Manila — the day the
   money moved), `method` (`BANK_TRANSFER` / `GCASH` / `MAYA` / `CASH` /
   `CHECK` / `OTHER`), optional `reference`, `note` and `proof` (a **private**
-  blob pathname under `remittances/`, served by signed URL), `recordedById` +
+  blob pathname under `remittances/`, served by signed URL), optional
+  **`statement`** (`Json?`, migration `20261201093250_remittance_statement`: the
+  frozen `RemittanceStatementV1` breakdown (`v: 1`, §5 `remittance-statement.ts`)
+  computed when a `PAYOUT` is recorded so later refunds or category edits never
+  alter a statement already sent to the client; null on `RETURN` rows and on
+  payouts recorded before this column shipped, `REMITTANCE_STATEMENT_PLAN.md`
+  D4, R1, R3), `recordedById` +
   snapshotted `recordedByName`, and `status` `RECORDED` / `VOIDED` with
   `voidedAt` / `voidedById` / `voidedByName` / `voidReason`. **Never edited,
   never deleted** — a mistake is voided with a reason and the right one
-  recorded, so the list keeps every line. **What is owed is not stored**: it is
+  recorded, so the list keeps every line (including a voided payout's frozen
+  statement, stamped VOIDED on read, R2). **What is owed is not stored**: it is
   summed from PAID registrations on every read (§5 `settlement.ts`), so a
   refund after a payout lowers it by itself. A handful of short rows per race.
 - **Client** — an organization Run As One runs races for (`ADMIN_MERGE_PLAN.md`).

@@ -1557,6 +1557,11 @@ model Remittance {
   /// Private blob pathname of the deposit slip or transfer receipt, served only
   /// through a signed URL, like Registration.proofOfPayment.
   proof          String?
+  /// Frozen RemittanceStatementV1 breakdown (`v: 1`, lib/remittance-statement.ts)
+  /// computed when a PAYOUT is recorded so later refunds or edits never alter a
+  /// statement already sent to the organizer (REMITTANCE_STATEMENT_PLAN.md D4).
+  /// Null on RETURN rows (R1) and on payouts recorded before this column shipped (R3).
+  statement      Json?
   /// RECORDED | VOIDED. Only RECORDED rows count toward what was remitted.
   status         String    @default("RECORDED")
   /// Snapshotted like AuditLog.actorName, so the line keeps its author.

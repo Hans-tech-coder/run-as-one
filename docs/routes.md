@@ -1405,20 +1405,39 @@ category changes · ₱Y to refund · ₱Z delivery switches" line under it (the
 organizer's add-ons), and collected a "₱V Run As One add-ons" line under its
 Run As One share, each part only when non-zero, on the table and the card alike; and the **Remittances** list (sent day, kind, amount — a return shown
 negative — method, reference and note, recorded by and when, Recorded / Voided
-with who voided it, when and why, and a ⋮ menu under Actions — Open Receipt,
-then Void in red — which a voided row without a receipt leaves empty; a card's
-footer shortcut is Receipt, never Void). Both lists are TanStack tables on `AdminDataTable` (§9) with sortable
+with who voided it, when and why, and a ⋮ menu under Actions — **Statement** (or **Generate Current Statement** on payouts recorded before snapshots shipped, R3) on `PAYOUT` rows, Open Receipt,
+then Void in red — which a voided `RETURN` row without a receipt leaves empty; a card's
+footer shortcuts are Statement / Generate Current Statement and Receipt, never Void). Both lists are TanStack tables on `AdminDataTable` (§9) with sortable
 headers, View and the pager; the race's list stands under a *Remittances*
 heading row holding Record Remittance. **Record Remittance** opens `RecordRemittanceDialog` (the team modal's
-frame): Kind and Method (`AdminSelect`), Amount in pesos, Sent On (today by
+frame, with `RemittanceProofField` split out): Kind and Method (`AdminSelect`), Amount in pesos (with a *Use Full Balance* quick-fill on positive balances and a live **Full Settlement** / **Partial Payout** / **Final Settlement** / **Advance Payout** preview), a **Mark as Full Settlement** / **Mark as Final Settlement** `AdminSwitch` (on by default whenever the remaining balance hits ₱0.00, toggleable off to record a `PARTIAL_PAYOUT` when registration is still ongoing and more payouts will follow; disabled with reason when the remaining balance is non-zero), Sent On (today by
 default, no future day), optional reference, note and receipt (JPG/PNG/WEBP/GIF/
-PDF, 4 MB, checked before upload); under the amount it says the balance the
-entry will leave, in amber when a payout goes past what is owed. **Void** opens
+PDF, 4 MB, checked before upload). **Void** opens
 `VoidRemittanceDialog` (`AlertModal` danger with a required reason). Both
 refuse per field and `router.refresh()` afterwards, so the figures are summed
-again by the server rather than patched in the browser. The receipt opens in a
+again by the server rather than patched in the browser. Each active payout row also shows its frozen settlement label (*Full Settlement*, *Partial Payout · Payout n*, *Final Settlement · Payout n*) under Kind. The receipt opens in a
 new tab through its API route. A missing race and one this person may not
 settle both read *Event not found.* with a way back to Remittances.
+**`/admin/remittances/[eventId]/statement/[remittanceId]`** (`remittance:manage`,
+`REMITTANCE_STATEMENT_PLAN.md` Batch 3): one `PAYOUT` row's printable A4
+**Remittance Statement** (`PrintableStatement.tsx` + `statement-sheet.css`,
+wrapping `PrintableCopy` so the dashboard shell never clips multi-page sheets
+and browser URL stamps are suppressed; dynamic `generateMetadata` names saved
+PDFs `{Event} — Remittance Statement ({Full Settlement | Partial Payout n | …})`).
+Shows the Run As One header with a prominent **Full Settlement** / **Partial
+Payout** / **Final Settlement** / **Advance Payout** pill and two-card summary
+strip (*This Payout* vs *Remaining Balance*), company-level payout details
+(staff names shown only in the on-screen admin bar, never on paper, R2), race
+entries by category + large-shirt upcharges, order-level discounts, organizer
+add-ons, delivery fees by tier, adjustments when present, the cumulative
+settlement computation with itemized prior payouts/returns (R1) and runner-paid
+fee wording (*Less Platform Fee (Runner-Paid · Run As One)* and *Less Online
+Payment Processing Fees (Runner-Paid)*, PayMongo unnamed, R5), and `Statement
+Ref RAO-<shortId>` in the footer (R4), with zero runner PII (D3). Voided payouts
+stay viewable stamped **VOIDED** with date and reason and switch the header
+action to *Print Voided Copy* (R2); pre-snapshot payouts render live figures
+with a **Current Statement** notice and are not stored (R3); `RETURN` rows
+answer *Statement Not Found* (R1).
 
 ### API (`src/app/api/**/route.ts`)
 | Route | Methods | Notes |
@@ -1510,7 +1529,7 @@ settle both read *Event not found.* with a way back to Remittances.
 | `admin/clients/[id]` | PATCH | **Archive or restore**, `{ status: 'ARCHIVED' \| 'NEW' }` and nothing else (400). The move is checked by `clientStatusAfter` (409 naming the status), the write is conditional on the status read (409 if it moved), and `client.archived` / `client.restored` is written in the same transaction. A status, never a delete; archiving ends the client's viewer sessions on their next request **Or `{ branding: {…} }`, the client's own site** (`CLIENT_SUBDOMAIN_PLAN.md` Batch 1): the whole Site & branding section, checked by `readBranding` (400 with `errors` per field), a subdomain held by another client refused by name (409, the index catching a race), and in production a new subdomain refused (409) until `https://<label>.runasone.ph/` answers with the proxy's 307 to `/events`, so one saved before its DNS record and Vercel domain cannot take the client's races offline, written with one `client.branding.changed` trail row naming only the fields that moved; never touches the status. |
 | `admin/clients/[id]/viewers/[viewerId]/two-factor` | DELETE | **The same reset for a client viewer** (D4, task 4.2). `platformActor`; the membership must be a VIEWER of *this* client in this organizer (404 otherwise, whoever's it is) and not the actor's own (403). Then exactly the team route's `resetTwoFactor` and email. The clients list (`GET admin/clients`) carries each viewer's `twoFactorOn` as a yes/no, never the secret |
 | `admin/clients/[id]/invite` | POST | **Send invite / Resend invite** (Batch 3). `{ name, email }` through `readInvitee`, refusing per field. Creates the viewer through the team machinery — a `StaffAccount` if the address has none, a `VIEWER` `StaffMembership` on the actor's tenant with `clientId`, a hashed token (`newInvitation`) — or, for a person whose invitation to this client is still waiting, **replaces the token** (the old link dies). Refuses an archived client (409), an address that signs in as an Organizer, one already on the team or signing in for another client (a membership is unique per person per tenant), and one already signing in for this client while it is ACTIVE. **A restored client whose old sign-in was never removed** is the one non-refusal: inviting that same person makes the client ACTIVE again and emails nobody (`reactivated: true`). The client moves via `clientStatusAfter` (INVITED, or stays ACTIVE), `invitedAt` is stamped, and `client.invited` / `client.invitation.resent` is written — all one transaction, conditional on the status read. The email (`clientInvitationEmail`) goes after and never fails the invite; the answer carries `emailSent` / `emailError`, `resent` and `expiresAt` |
-| `admin/remittances` | POST | **Records a remittance** (Batch 6). Multipart: `eventId`, `kind`, `amount` (pesos as typed), `paidOn`, `method`, `reference`, `note`, optional `proof` file. The race is read `{ id, organizerId: actor.orgId }` and needs `remittance:manage` on it (404 *Event not found.* otherwise, 401 signed out); fields through `readRemittance`, refusing per field under `errors` (a bad receipt under `errors.proof`). The receipt is uploaded to the private store before the write; the row and `remittance.recorded` are one transaction. **A payout larger than the balance is allowed.** Answers 201 `{ id }` |
+| `admin/remittances` | POST | **Records a remittance** (Batch 6; `REMITTANCE_STATEMENT_PLAN.md` Batch 2). Multipart: `eventId`, `kind`, `amount` (pesos as typed), `paidOn`, `method`, `reference`, `note`, optional `proof` file. The race is read `{ id, organizerId: actor.orgId }` and needs `remittance:manage` on it (404 *Event not found.* otherwise, 401 signed out); fields through `readRemittance`, refusing per field under `errors` (a bad receipt under `errors.proof`). The receipt is uploaded to the private store before the write; on `PAYOUT` rows `buildLiveStatementSnapshot` computes the `v: 1` breakdown right before the transaction (`RETURN` rows leave `statement` null, R1); the row (with `remittanceShortId` stamped on `statement`) and `remittance.recorded` are one transaction. **A payout larger than the balance is allowed.** Answers 201 `{ id }` |
 | `admin/remittances/[id]` | PATCH | **Voids one**, `{ void: true, reason }` and nothing else (400). Same reach (404 *Remittance not found.*), a reason through `readVoidReason`, 409 when already voided; the write is conditional on `RECORDED`, and `remittance.voided` (carrying the reason) is in the same transaction. There is no edit and no delete |
 | `admin/remittances/[id]/proof` | GET | The receipt, as a redirect to a 5-minute signed URL, after writing `remittance.proof.viewed`. Same reach; 404 when there is no receipt |
 | `admin/notifications` | GET | **The bell's feed** (§5 `notification-store.ts`): `{ items, viewerKey, now }`, `no-store`. Any signed-in person (401 otherwise) — each kind is gated by its own permission inside the store, so the route adds no check of its own. `viewerKey` is the person's id, under which the bell files its read marks |

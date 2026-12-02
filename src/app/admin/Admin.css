@@ -1614,6 +1614,13 @@ a.reg-count-trigger {
   overscroll-behavior: contain;
 }
 
+/* A flex-column modal body scrolls when its form grows taller than the panel;
+   it must never squeeze direct children that declare a floor height (such as
+   `.admin-switch-row`'s 44px) down below their text before scrolling. */
+.admin-modal-body > * {
+  flex-shrink: 0;
+}
+
 /* Card resize (transitions-dev 01), for SmoothModalBody: the body's measured
    height eases instead of jumping when the form inside changes. */
 .t-resize {
@@ -5294,6 +5301,7 @@ details[open] > summary .viewer-fold-chevron {
    the hint under the label is the sentence, not a tooltip, because the person
    who cannot use it is exactly the person who needs to be told why. */
 .admin-switch-row {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--space-md);
@@ -5338,6 +5346,7 @@ details[open] > summary .viewer-fold-chevron {
   flex-direction: column;
   gap: 2px;
   font-weight: 500;
+  line-height: 1.35;
 }
 
 .admin-switch-hint {

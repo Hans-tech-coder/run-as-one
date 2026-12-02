@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
+import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
 import { can, getActor } from '@/lib/actor';
 import { recordAudit } from '@/lib/audit';
 import { uploadPrivateProof, UploadError } from '@/lib/blob';
+import { shortRemittanceId } from '@/lib/remittance-statement';
+import { buildLiveStatementSnapshot } from '@/lib/remittance-statement-store';
 import { describeRemittance, readRemittance } from '@/lib/settlement';
 
 /**
@@ -73,16 +76,44 @@ export async function POST(request: Request) {
       }
     }
 
+    // Freeze the statement breakdown right before the write on PAYOUT rows
+    // (REMITTANCE_STATEMENT_PLAN.md D4, Batch 0 Q4 §5). `totalsByEvent` reads
+    // the global client rather than `tx`, so computing here stamps *Figures as
+    // of* and leaves this new payout out of *previous payouts*; any validation
+    // landing in between belongs on the next statement. RETURN rows get no
+    // statement of their own (R1).
+    const forcePartial = form.get('markPartial') === 'true';
+    const snapshot =
+      value.kind === 'PAYOUT'
+        ? await buildLiveStatementSnapshot({
+            eventId: event.id,
+            thisPayout: value.amount,
+            forcePartial,
+          })
+        : null;
+
     const remittance = await prisma.$transaction(async tx => {
-      const row = await tx.remittance.create({
+      const created = await tx.remittance.create({
         data: {
           eventId: event.id,
           ...value,
           proof,
+          ...(snapshot ? { statement: snapshot as unknown as Prisma.InputJsonValue } : {}),
           recordedById: actor.id,
           recordedByName: actor.name.trim() || actor.email,
         },
       });
+      const row = snapshot
+        ? await tx.remittance.update({
+            where: { id: created.id },
+            data: {
+              statement: {
+                ...snapshot,
+                remittanceShortId: shortRemittanceId(created.id),
+              } as unknown as Prisma.InputJsonValue,
+            },
+          })
+        : created;
 
       const direction = value.kind === 'RETURN' ? 'from the organizer of' : 'to the organizer of';
       await recordAudit(tx, actor, {

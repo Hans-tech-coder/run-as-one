@@ -1,0 +1,539 @@
+/*
+ * Printable Remittance Statement (`REMITTANCE_STATEMENT_PLAN.md` Batch 3).
+ *
+ * Uses the shared `PrintableCopy` portal (`admin/PrintableCopy.tsx` +
+ * `admin/print-copy.css`) so `@page { size: A4; margin: 0 }` with repeated
+ * 12mm frame gaps suppresses browser URL stamps on saved PDFs without
+ * conflicting with other dashboard print pages.
+ *
+ * Always light paper with dark ink regardless of dashboard theme: this sheet
+ * previews the A4 PDF the owner sends to the organizer alongside bank proof.
+ * Title Case headings throughout — never CSS `text-transform: uppercase`
+ * (PROJECT_GUIDE §8 rule 13, §10 Paper brand sweep).
+ */
+
+.statement-screen-meta {
+  max-width: 840px;
+  margin: 0 auto 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.statement-sheet {
+  --logo-ink: #0a0a0b;
+  --logo-mid: #0062d6;
+  --logo-accent: #d95f00;
+  --logo-muted: #52525b;
+
+  background: #fff;
+  color: #111827;
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 44px 52px;
+  border-radius: var(--radius-panel);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.22);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+@media (max-width: 639px) {
+  .statement-sheet {
+    padding: 22px 16px;
+  }
+}
+
+.statement-sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid #111827;
+}
+
+.statement-sheet-logo {
+  --rao-logo-size: 30px;
+  display: inline-flex;
+  margin-bottom: 14px;
+}
+
+.statement-sheet-eyebrow {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #4b5563;
+  margin: 0 0 4px;
+}
+
+.statement-sheet h1 {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #111827;
+  margin: 0;
+}
+
+.statement-sheet-subtitle {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: #374151;
+  overflow-wrap: anywhere;
+}
+
+.statement-sheet-meta {
+  text-align: right;
+  font-size: 12.5px;
+  color: #374151;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+@media (max-width: 639px) {
+  .statement-sheet-meta {
+    text-align: left;
+    align-items: flex-start;
+    width: 100%;
+  }
+}
+
+.statement-kind-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.statement-kind-pill.is-settled {
+  background: #ecfdf5;
+  border: 1px solid #10b981;
+  color: #065f46;
+}
+
+.statement-kind-pill.is-partial {
+  background: #eff6ff;
+  border: 1px solid #2563eb;
+  color: #1e40af;
+}
+
+.statement-kind-pill.is-overpaid {
+  background: #fffbeb;
+  border: 1px solid #d97706;
+  color: #92400e;
+}
+
+.statement-kind-pill.is-voided {
+  background: #fef2f2;
+  border: 1px solid #b91c1c;
+  color: #7f1d1d;
+}
+
+/* Two-box executive summary right below the header: This Payout vs Remaining Balance. */
+.statement-summary-strip {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  break-inside: avoid;
+}
+
+@media (max-width: 639px) {
+  .statement-summary-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.statement-summary-card {
+  padding: 12px 16px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  background: #f9fafb;
+}
+
+.statement-summary-card.is-settled {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+.statement-summary-card.is-partial {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.statement-summary-card.is-overpaid {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.statement-summary-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4b5563;
+  margin-bottom: 2px;
+}
+
+.statement-summary-value {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+}
+
+.statement-summary-note {
+  display: block;
+  font-size: 11.5px;
+  color: #374151;
+  margin-top: 2px;
+}
+
+.statement-banner {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  break-inside: avoid;
+}
+
+.statement-banner.is-voided {
+  background: #fef2f2;
+  border: 1.5px solid #b91c1c;
+  color: #7f1d1d;
+}
+
+.statement-banner-stamp {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #b91c1c;
+  color: #fff;
+  margin-right: 8px;
+  vertical-align: baseline;
+}
+
+.statement-banner.is-live {
+  background: #fffbeb;
+  border: 1px solid #b45309;
+  color: #78350f;
+}
+
+.statement-section {
+  margin-top: 24px;
+  break-inside: avoid;
+}
+
+.statement-section h2 {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #111827;
+  margin: 0 0 10px;
+}
+
+.statement-details-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 20px;
+  padding: 14px 16px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+
+@media (max-width: 639px) {
+  .statement-details-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+}
+
+.statement-detail-label {
+  display: block;
+  font-size: 11px;
+  color: #6b7280;
+  margin-bottom: 2px;
+}
+
+.statement-detail-value {
+  display: block;
+  font-weight: 600;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.statement-detail-full {
+  grid-column: 1 / -1;
+}
+
+/* Tabular breakdown tables (`sm`+ and print). */
+.statement-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.statement-table th {
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4b5563;
+  padding: 7px 8px;
+  border-bottom: 1px solid #d1d5db;
+}
+
+.statement-table th.is-num,
+.statement-table td.is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.statement-table td {
+  padding: 8px;
+  border-bottom: 1px solid #f3f4f6;
+  color: #111827;
+  vertical-align: top;
+}
+
+.statement-table th:first-child,
+.statement-table td:first-child {
+  padding-left: 0;
+}
+
+.statement-table th:last-child,
+.statement-table td:last-child {
+  padding-right: 0;
+}
+
+.statement-table tfoot td {
+  border-top: 1px solid #d1d5db;
+  border-bottom: none;
+  font-weight: 600;
+  padding-top: 9px;
+}
+
+.statement-table tfoot tr.is-sub td {
+  border-top: none;
+  font-weight: 400;
+  color: #4b5563;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+/* Below `sm` on screen, 4-column tables collapse into clean two-sided rows so
+   360px phones never scroll horizontally (PROJECT_GUIDE §8 rule 12). */
+@media screen and (max-width: 639px) {
+  .statement-table,
+  .statement-table tbody,
+  .statement-table tfoot {
+    display: block;
+    width: 100%;
+  }
+
+  .statement-table thead {
+    display: none;
+  }
+
+  .statement-table tbody tr,
+  .statement-table tfoot tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .statement-table tfoot tr {
+    border-top: 1px solid #d1d5db;
+    border-bottom: none;
+  }
+
+  .statement-table tfoot tr.is-sub {
+    border-top: none;
+    padding: 4px 0;
+  }
+
+  .statement-table td {
+    display: block;
+    padding: 0;
+    border: none;
+  }
+
+  .statement-table tbody td:first-child {
+    grid-column: 1;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .statement-table tbody td.is-meta {
+    grid-column: 1;
+    text-align: left;
+    font-size: 12px;
+    color: #6b7280;
+    white-space: normal;
+  }
+
+  .statement-table tbody td.is-meta::before {
+    content: attr(data-label) ': ';
+  }
+
+  .statement-table tbody td:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: baseline;
+    font-weight: 600;
+  }
+
+  .statement-table tfoot td:first-child {
+    grid-column: 1;
+  }
+
+  .statement-table tfoot td:last-child {
+    grid-column: 2;
+  }
+
+  .statement-table tfoot td.is-spacer {
+    display: none;
+  }
+}
+
+.statement-footnote {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: #4b5563;
+}
+
+.statement-empty-note {
+  margin: 0;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+/* The settlement ledger inside the paper sheet. */
+.statement-ledger {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 10px 16px;
+}
+
+@media (max-width: 639px) {
+  .statement-ledger {
+    padding: 8px 12px;
+  }
+}
+
+.statement-ledger-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  font-size: 13px;
+  color: #374151;
+}
+
+.statement-ledger-line dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.statement-ledger-line dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #111827;
+}
+
+.statement-ledger-line.has-rule {
+  border-top: 1px solid #d1d5db;
+  margin-top: 4px;
+  padding-top: 10px;
+}
+
+.statement-ledger-line.is-double-rule {
+  border-top: 2px solid #111827;
+  margin-top: 6px;
+  padding-top: 10px;
+}
+
+.statement-ledger-line.is-strong dt,
+.statement-ledger-line.is-strong dd {
+  font-weight: 700;
+  color: #111827;
+}
+
+.statement-ledger-line.is-muted {
+  padding: 3px 0 3px 14px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.statement-ledger-line.is-muted dd {
+  color: #4b5563;
+}
+
+.statement-ledger-line.is-voided dd {
+  text-decoration: line-through;
+  color: #6b7280;
+}
+
+.statement-footer {
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid #e5e7eb;
+  font-size: 11.5px;
+  color: #6b7280;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  break-inside: avoid;
+}
+
+.statement-footer p {
+  margin: 0;
+}
+
+@media print {
+  .statement-print-copy .statement-sheet {
+    max-width: none;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 10.5pt;
+  }
+
+  .statement-print-copy .statement-sheet-meta {
+    text-align: right;
+    align-items: flex-end;
+    width: auto;
+  }
+
+  .statement-print-copy .statement-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .statement-print-copy .statement-details-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 12px 14px;
+  }
+}

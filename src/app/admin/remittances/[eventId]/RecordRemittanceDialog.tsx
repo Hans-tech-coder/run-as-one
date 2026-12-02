@@ -1,18 +1,13 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { HandCoins, UploadCloud, X } from 'lucide-react';
+import { HandCoins, X } from 'lucide-react';
 import AdminSelect from '@/app/admin/AdminSelect';
+import AdminSwitch from '@/app/admin/AdminSwitch';
 import BusyLabel from '@/components/ui/BusyLabel';
 import FieldError from '@/components/ui/FieldError';
-import {
-  MAX_UPLOAD_BYTES,
-  MAX_UPLOAD_MB,
-  acceptAttribute,
-  allowedTypes,
-  describeUploadTypes,
-} from '@/lib/uploads';
 import { useImageCompression } from '@/lib/image-compress';
+import { formatPesos } from '@/lib/money';
 import {
   MAX_REMITTANCE_NOTE,
   REMITTANCE_KINDS,
@@ -26,24 +21,17 @@ import {
   type RemittanceFieldErrors,
 } from '@/lib/settlement';
 import AdminDatePicker from '../../AdminDatePicker';
+import { remittanceDialogPreview } from './remittance-dialog-copy';
+import RemittanceProofField from './RemittanceProofField';
 
 /**
  * **Record Remittance** — one payout to a race's organizer, or money the
  * organizer handed back (ADMIN_MERGE_PLAN.md, Batch 6).
  *
- * The team screen's modal frame (`.admin-modal-panel`: a header, a body that
- * scrolls, a footer that stays in reach), because a new control copies an
- * existing one. The fields are checked by `readRemittance` — the rule the
- * route runs — as Save is pressed, and a route refusal lands under its field.
- *
- * **It says what the entry will leave behind before it is saved**: the balance
- * after it, and a warning line when a payout is larger than what is owed. It
- * does not refuse one: paying an organizer ahead of a validation is a real
- * thing staff do, and the race will simply read Overpaid until it catches up.
- *
- * The receipt is optional and checked for type and size here too, so a phone
- * photo that is too large is refused under the box before it is uploaded. It is
- * shrunk first (`image-compress.ts`), so the size judged is the size sent.
+ * **It says what the entry will leave behind before it is saved**: whether a
+ * payout is a **Full Settlement**, **Partial Payout**, **Final Settlement**
+ * (when earlier partial payouts exist), or **Advance Payout** (larger than
+ * current confirmed orders).
  */
 
 /** Kept in step with --modal-close-dur in globals.css. */
@@ -55,6 +43,7 @@ export default function RecordRemittanceDialog({
   eventId,
   eventTitle,
   balance,
+  hasPriorPayouts = false,
   today,
   onClose,
 }: {
@@ -62,6 +51,8 @@ export default function RecordRemittanceDialog({
   eventTitle: string;
   /** The race's balance now, in centavos. */
   balance: number;
+  /** Whether this race already has at least one RECORDED payout, distinguishing Full vs Final Settlement. */
+  hasPriorPayouts?: boolean;
   today: string;
   /** Called once closed — with how the saved remittance reads, or null if nothing was saved. */
   onClose: (saved: string | null) => void;
@@ -75,11 +66,11 @@ export default function RecordRemittanceDialog({
   const [method, setMethod] = useState<string>('BANK_TRANSFER');
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
+  const [markPartial, setMarkPartial] = useState(false);
   const [proof, setProof] = useState<File | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const amountRef = useRef<HTMLInputElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const { optimizing, compress } = useImageCompression('proof');
 
   useEffect(() => {
@@ -110,25 +101,12 @@ export default function RecordRemittanceDialog({
   // What this entry leaves behind, while the amount reads as one.
   const cents = parsePesos(amount);
   const after = cents && cents > 0 ? (kind === 'RETURN' ? balance + cents : balance - cents) : null;
-
-  const pickFile = async (picked: File | null) => {
-    clear('proof');
-    if (!picked) {
-      setProof(null);
-      return;
-    }
-    if (!allowedTypes('proof').includes(picked.type)) {
-      setErrors(prev => ({ ...prev, proof: `The receipt must be a ${describeUploadTypes('proof')} file.` }));
-      return;
-    }
-    const file = await compress(picked);
-    if (!file) return;
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setErrors(prev => ({ ...prev, proof: `The receipt must be ${MAX_UPLOAD_MB} MB or smaller.` }));
-      return;
-    }
-    setProof(file);
-  };
+  const { canChooseFinality, afterPreview, switchLabel, switchHint } = remittanceDialogPreview({
+    kind,
+    after,
+    hasPriorPayouts,
+    markPartial,
+  });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,6 +128,7 @@ export default function RecordRemittanceDialog({
     body.set('method', method);
     body.set('reference', reference);
     body.set('note', note);
+    if (canChooseFinality && markPartial) body.set('markPartial', 'true');
     if (proof) body.set('proof', proof);
 
     setBusy(true);
@@ -187,29 +166,29 @@ export default function RecordRemittanceDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="remittance-form-title"
-        className={`t-modal admin-modal-panel w-full max-w-xl bg-[var(--dash-panel-solid)] border border-[var(--dash-border)] rounded-panel shadow-2xl flex flex-col max-h-[90vh] ${open ? 'is-open' : ''} ${closing ? 'is-closing' : ''}`}
+        className={`t-modal admin-modal-panel w-full max-w-xl bg-[var(--dash-panel-solid)] border border-[var(--dash-border)] rounded-panel shadow-2xl flex flex-col max-h-[calc(100dvh-2rem)] ${open ? 'is-open' : ''} ${closing ? 'is-closing' : ''}`}
       >
-        <div className="p-6 border-b border-[var(--dash-border)] flex justify-between items-start gap-4 shrink-0">
+        <div className="px-6 py-5 max-sm:p-4 border-b border-[var(--dash-border)] flex justify-between items-start gap-4 shrink-0">
           <div className="min-w-0">
             <h3 id="remittance-form-title" className="text-xl font-semibold text-primary m-0 flex items-center gap-2">
               <HandCoins size={20} className="text-accent-blue-ink shrink-0" aria-hidden="true" />
               Record a Remittance
             </h3>
-            <p className="text-sm text-secondary mt-1 m-0 truncate">
-              {eventTitle} · balance {formatSignedPesos(balance)}
+            <p className="text-sm text-secondary mt-1 m-0 truncate tabular-nums">
+              {eventTitle} · Balance {formatSignedPesos(balance)}
             </p>
           </div>
           <button
             type="button"
             onClick={() => !busy && close()}
-            className="w-11 h-11 -m-3 shrink-0 flex items-center justify-center text-secondary hover:text-primary transition-colors bg-transparent border-none cursor-pointer p-0"
+            className="w-11 h-11 -m-2.5 shrink-0 flex items-center justify-center rounded-control text-secondary hover:bg-[var(--ink-10)] hover:text-primary transition-colors bg-transparent border-none cursor-pointer p-0 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--accent-blue)]"
             aria-label="Close"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div className="admin-modal-body p-6 overflow-y-auto flex-1 flex flex-col gap-5">
+        <div className="admin-modal-body px-6 py-5 max-sm:p-4 overflow-y-auto flex-1 flex flex-col gap-4">
           <div className="form-grid">
             <AdminSelect
               label="Kind"
@@ -226,17 +205,46 @@ export default function RecordRemittanceDialog({
               }}
               error={errors.kind}
             />
+            <AdminSelect
+              label="Method"
+              listboxLabel="How the money was sent"
+              value={method}
+              options={REMITTANCE_METHODS.map(value => ({ value, label: REMITTANCE_METHOD_LABELS[value] }))}
+              onChange={next => {
+                setMethod(next);
+                clear('method');
+              }}
+              error={errors.method}
+            />
+          </div>
+
+          <div className="flex flex-col gap-3">
             <div className="form-group">
-              <label className="form-label" htmlFor="remittance-amount">
-                Amount (₱)
-              </label>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <label className="form-label mb-0 whitespace-nowrap" htmlFor="remittance-amount">
+                  Amount (₱)
+                </label>
+                {kind === 'PAYOUT' && balance > 0 && cents !== balance && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setAmount(formatPesos(balance));
+                      clear('amount');
+                    }}
+                    className="-my-1.5 py-1.5 px-1 rounded-chip text-xs font-medium tabular-nums whitespace-nowrap text-accent-blue-ink hover:underline focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--accent-blue)] bg-transparent border-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Use Full Balance (₱{formatPesos(balance)})
+                  </button>
+                )}
+              </div>
               <input
                 ref={amountRef}
                 id="remittance-amount"
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                className="form-input text-base sm:text-sm"
+                className="form-input tabular-nums"
                 placeholder="12,500.00"
                 value={amount}
                 onChange={e => {
@@ -245,20 +253,27 @@ export default function RecordRemittanceDialog({
                 }}
                 disabled={busy}
                 aria-invalid={errors.amount ? true : undefined}
-                aria-describedby={errors.amount ? 'remittance-amount-error' : 'remittance-amount-after'}
+                aria-describedby={
+                  errors.amount ? 'remittance-amount-error' : afterPreview ? 'remittance-amount-after' : undefined
+                }
               />
               <FieldError id="remittance-amount-error" message={errors.amount} />
-              {!errors.amount && after !== null && (
-                <p
-                  id="remittance-amount-after"
-                  className={`text-xs mt-2 mb-0 ${after < 0 ? 'text-[var(--status-warning)]' : 'text-secondary'}`}
-                >
-                  {after < 0
-                    ? `This is ${formatSignedPesos(-after)} more than the balance, so the event will read Overpaid.`
-                    : `Leaves a balance of ${formatSignedPesos(after)}.`}
+              {!errors.amount && afterPreview && (
+                <p id="remittance-amount-after" className={`text-xs leading-relaxed m-0 ${afterPreview.tone}`}>
+                  {afterPreview.text}
                 </p>
               )}
             </div>
+
+            {kind === 'PAYOUT' && (
+              <AdminSwitch
+                on={canChooseFinality && !markPartial}
+                disabled={busy || !canChooseFinality}
+                label={switchLabel}
+                hint={switchHint}
+                onToggle={() => setMarkPartial(prev => !prev)}
+              />
+            )}
           </div>
 
           <div className="form-grid">
@@ -275,39 +290,27 @@ export default function RecordRemittanceDialog({
               disabled={busy}
               error={errors.paidOn || undefined}
             />
-            <AdminSelect
-              label="Method"
-              listboxLabel="How the money was sent"
-              value={method}
-              options={REMITTANCE_METHODS.map(value => ({ value, label: REMITTANCE_METHOD_LABELS[value] }))}
-              onChange={next => {
-                setMethod(next);
-                clear('method');
-              }}
-              error={errors.method}
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="remittance-reference">
-              Reference Number <span className="text-secondary font-normal">(Optional)</span>
-            </label>
-            <input
-              id="remittance-reference"
-              type="text"
-              autoComplete="off"
-              className="form-input text-base sm:text-sm"
-              placeholder="As printed on the transfer receipt"
-              value={reference}
-              onChange={e => {
-                setReference(e.target.value);
-                clear('reference');
-              }}
-              disabled={busy}
-              aria-invalid={errors.reference ? true : undefined}
-              aria-describedby={errors.reference ? 'remittance-reference-error' : undefined}
-            />
-            <FieldError id="remittance-reference-error" message={errors.reference} />
+            <div className="form-group">
+              <label className="form-label" htmlFor="remittance-reference">
+                Reference Number <span className="text-secondary font-normal">(Optional)</span>
+              </label>
+              <input
+                id="remittance-reference"
+                type="text"
+                autoComplete="off"
+                className="form-input"
+                placeholder="As printed on the transfer receipt"
+                value={reference}
+                onChange={e => {
+                  setReference(e.target.value);
+                  clear('reference');
+                }}
+                disabled={busy}
+                aria-invalid={errors.reference ? true : undefined}
+                aria-describedby={errors.reference ? 'remittance-reference-error' : undefined}
+              />
+              <FieldError id="remittance-reference-error" message={errors.reference} />
+            </div>
           </div>
 
           <div className="form-group">
@@ -316,9 +319,9 @@ export default function RecordRemittanceDialog({
             </label>
             <textarea
               id="remittance-note"
-              rows={3}
+              rows={2}
               maxLength={MAX_REMITTANCE_NOTE}
-              className="form-input text-base sm:text-sm"
+              className="form-input"
               placeholder="First half of the settlement, the rest after the race"
               value={note}
               onChange={e => {
@@ -332,59 +335,21 @@ export default function RecordRemittanceDialog({
             <FieldError id="remittance-note-error" message={errors.note} />
           </div>
 
-          <div className="form-group">
-            <span className="form-label">
-              Receipt <span className="text-secondary font-normal">(Optional)</span>
-            </span>
-            {proof ? (
-              <div className="flex items-center justify-between gap-3 rounded-panel border border-[var(--dash-border)] bg-[var(--dash-sunken)] px-4 py-3">
-                <span className="text-sm text-primary min-w-0 truncate">{proof.name}</span>
-                <button
-                  type="button"
-                  className="btn-filter max-lg:min-h-11"
-                  onClick={() => {
-                    setProof(null);
-                    if (fileRef.current) fileRef.current.value = '';
-                  }}
-                  disabled={busy}
-                >
-                  Remove
-                </button>
-              </div>
-            ) : (
-              <div className="file-upload-wrapper" style={{ padding: '1.25rem' }}>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept={acceptAttribute('proof')}
-                  className="file-upload-input"
-                  onChange={e => pickFile(e.target.files?.[0] ?? null)}
-                  disabled={busy}
-                  aria-label="Upload the transfer receipt"
-                  aria-invalid={errors.proof ? true : undefined}
-                  aria-describedby={errors.proof ? 'remittance-proof-error' : undefined}
-                />
-                <div className="file-upload-content">
-                  <UploadCloud size={24} className="text-accent-blue-ink" aria-hidden="true" />
-                  <div className="text-sm text-primary">Upload the Transfer Receipt</div>
-                  <div className="text-xs">
-                    {describeUploadTypes('proof')}, up to {MAX_UPLOAD_MB} MB
-                  </div>
-                </div>
-              </div>
-            )}
-            {optimizing && (
-              <p role="status" className="m-0 text-sm text-secondary">
-                <BusyLabel>Optimizing Image</BusyLabel>
-              </p>
-            )}
-            <FieldError id="remittance-proof-error" message={errors.proof} />
-          </div>
+          <RemittanceProofField
+            proof={proof}
+            error={errors.proof}
+            busy={busy}
+            optimizing={optimizing}
+            compress={compress}
+            onPick={setProof}
+            onError={message => setErrors(prev => ({ ...prev, proof: message }))}
+            onClearError={() => clear('proof')}
+          />
 
           {formError && <FieldError id="remittance-form-error" message={formError} />}
         </div>
 
-        <div className="admin-modal-footer p-6 border-t border-[var(--dash-border)] flex justify-end items-center gap-3 bg-[var(--dash-sunken)] shrink-0">
+        <div className="admin-modal-footer px-6 py-4 max-sm:p-4 border-t border-[var(--dash-border)] flex justify-end items-center gap-3 bg-[var(--dash-sunken)] shrink-0">
           <button
             type="button"
             onClick={() => close()}

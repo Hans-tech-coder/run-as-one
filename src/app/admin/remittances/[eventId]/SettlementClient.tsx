@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Ban, FileText, Plus } from 'lucide-react';
+import { Ban, FileText, Plus, ScrollText } from 'lucide-react';
 import {
   getCoreRowModel,
   getPaginationRowModel,
@@ -13,6 +14,7 @@ import {
   type VisibilityState,
 } from '@tanstack/react-table';
 import { useAlert } from '@/components/ui/AlertProvider';
+import LinkPending from '@/components/ui/LinkPending';
 import AdminCardList from '@/app/admin/AdminCardList';
 import AdminDataTable, { AdminColumnsMenu, rowPosition } from '@/app/admin/AdminDataTable';
 import AdminTablePager from '@/app/admin/AdminTablePager';
@@ -20,6 +22,7 @@ import MobileSortMenu from '@/app/admin/MobileSortMenu';
 import RowActionsMenu from '@/app/admin/RowActionsMenu';
 import { formatEventDayShort } from '@/lib/event-schedule';
 import {
+  asRemittanceKind,
   describeRemittance,
   remittanceKindLabel,
   remittanceMethodLabel,
@@ -95,6 +98,14 @@ export default function SettlementClient({
     ) : null;
 
   const receiptHref = (row: RemittanceRow) => `/api/admin/remittances/${row.id}/proof`;
+  const isPayout = (row: RemittanceRow) => asRemittanceKind(row.kind) === 'PAYOUT';
+  const hasRecordedPayouts = useMemo(
+    () => remittances.some(row => row.status === 'RECORDED' && asRemittanceKind(row.kind) === 'PAYOUT'),
+    [remittances],
+  );
+  const statementHref = (row: RemittanceRow) => `/admin/remittances/${eventId}/statement/${row.id}`;
+  const statementLabel = (row: RemittanceRow) =>
+    row.hasStatement ? 'Statement' : 'Generate Current Statement';
 
   /** A remittance's ⋮ menu, for the table's Actions cell and the card's footer. */
   const menu = (row: RemittanceRow, className = '') => (
@@ -102,6 +113,16 @@ export default function SettlementClient({
       label={describeRemittance(row)}
       className={className}
       actions={[
+        ...(isPayout(row)
+          ? [
+              {
+                key: 'statement',
+                label: statementLabel(row),
+                icon: <ScrollText size={16} />,
+                to: statementHref(row),
+              },
+            ]
+          : []),
         ...(row.hasProof
           ? [{ key: 'receipt', label: 'Open Receipt', icon: <FileText size={16} />, href: receiptHref(row) }]
           : []),
@@ -138,6 +159,14 @@ export default function SettlementClient({
       id: 'kind',
       header: 'Kind',
       accessorFn: row => remittanceKindLabel(row.kind),
+      cell: ({ row }) => (
+        <div>
+          <div>{remittanceKindLabel(row.original.kind)}</div>
+          {row.original.payoutLabel && row.original.status === 'RECORDED' && (
+            <span className="block text-xs text-secondary mt-0.5">{row.original.payoutLabel}</span>
+          )}
+        </div>
+      ),
     },
     {
       // Signed, so a return sorts below every payout.
@@ -234,7 +263,9 @@ export default function SettlementClient({
             label={`Remittances for ${eventTitle}`}
             className="is-flush"
             title={({ original }) => amountCell(original)}
-            subtitle={({ original }) => `${remittanceKindLabel(original.kind)} · ${formatEventDayShort(original.paidOn)}`}
+            subtitle={({ original }) =>
+              `${original.payoutLabel && original.status === 'RECORDED' ? original.payoutLabel : remittanceKindLabel(original.kind)} · ${formatEventDayShort(original.paidOn)}`
+            }
             badges={({ original }) => statusBadge(original)}
             fields={({ original: row }) => [
               { label: 'Method', value: remittanceMethodLabel(row.method) },
@@ -251,11 +282,17 @@ export default function SettlementClient({
                   ]
                 : []),
             ]}
-            // The receipt one tap away when there is one; Void stays behind ⋮,
-            // since a destructive press is never the card's shortcut.
+            // Statement and Receipt sit one tap away on cards; Void stays behind
+            // ⋮, since a destructive press is never the card's shortcut.
             actions={({ original: row }) =>
-              row.hasProof || row.status === 'RECORDED' ? (
+              isPayout(row) || row.hasProof || row.status === 'RECORDED' ? (
                 <>
+                  {isPayout(row) && (
+                    <Link href={statementHref(row)} className="btn-filter">
+                      <ScrollText size={16} aria-hidden="true" /> {statementLabel(row)}
+                      <LinkPending />
+                    </Link>
+                  )}
                   {row.hasProof && (
                     <a href={receiptHref(row)} target="_blank" rel="noopener noreferrer" className="btn-filter">
                       <FileText size={16} aria-hidden="true" /> Receipt
@@ -279,6 +316,7 @@ export default function SettlementClient({
           eventId={eventId}
           eventTitle={eventTitle}
           balance={balance}
+          hasPriorPayouts={hasRecordedPayouts}
           today={today}
           onClose={saved => {
             setRecording(false);
