@@ -188,16 +188,23 @@ export function promoStillActive(
 
 /**
  * What one runner hands back to one promotion (trap 2).
- * - CATEGORY_PRICE: the seat, if this runner sat in one. Its `usageCount`
- *   counts orders, so that goes only with the last runner.
+ * - CATEGORY_PRICE: a single-use voucher (`promoUsageLimit === 1`, `a634f85`)
+ *   reprices one runner on `PromoCode.usageCount` with uncapped category rows,
+ *   so that one discounted runner returns the use and no seat; any other
+ *   repricing promotion returns the seat if this runner sat in one, and its
+ *   order-counted `usageCount` only with the last runner.
  * - PERCENTAGE, FIXED and FREE_ENTRY count runners: one use, if they got any.
  * - Buy X get Y and the other order-counted kinds: only with the last runner.
  */
 export function promoHandBackFor(
   discountType: unknown,
   runner: { hasPromoPrice: boolean; share: number; lastRunner: boolean },
+  promoUsageLimit?: number | null,
 ): { uses: number; seat: boolean } {
   if (asDiscountType(discountType) === DISCOUNT_TYPES.CATEGORY_PRICE) {
+    if (promoUsageLimit === 1) {
+      return { uses: runner.hasPromoPrice ? 1 : 0, seat: false };
+    }
     return { uses: runner.lastRunner ? 1 : 0, seat: runner.hasPromoPrice };
   }
   if (limitCountsRunners(discountType)) return { uses: runner.share > 0 ? 1 : 0, seat: false };

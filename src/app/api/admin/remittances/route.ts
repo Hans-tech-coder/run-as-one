@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
 import { can, getActor } from '@/lib/actor';
 import { recordAudit } from '@/lib/audit';
@@ -76,23 +76,24 @@ export async function POST(request: Request) {
       }
     }
 
-    // Freeze the statement breakdown right before the write on PAYOUT rows
-    // (REMITTANCE_STATEMENT_PLAN.md D4, Batch 0 Q4 §5). `totalsByEvent` reads
-    // the global client rather than `tx`, so computing here stamps *Figures as
-    // of* and leaves this new payout out of *previous payouts*; any validation
-    // landing in between belongs on the next statement. RETURN rows get no
-    // statement of their own (R1).
     const forcePartial = form.get('markPartial') === 'true';
-    const snapshot =
-      value.kind === 'PAYOUT'
-        ? await buildLiveStatementSnapshot({
-            eventId: event.id,
-            thisPayout: value.amount,
-            forcePartial,
-          })
-        : null;
 
     const remittance = await prisma.$transaction(async tx => {
+      // Serialize concurrent remittances per event under an Event row lock so
+      // two simultaneous PAYOUT submissions cannot assign duplicate payout
+      // numbers or miss each other in `previousRemittances`.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Event" WHERE "id" = ${event.id} FOR UPDATE`);
+
+      const snapshot =
+        value.kind === 'PAYOUT'
+          ? await buildLiveStatementSnapshot({
+              eventId: event.id,
+              thisPayout: value.amount,
+              forcePartial,
+              db: tx,
+            })
+          : null;
+
       const created = await tx.remittance.create({
         data: {
           eventId: event.id,

@@ -288,10 +288,14 @@ shape:
   single-use voucher is just a limit of 1**, so there is no separate flag — and a
   per-runner voucher covers exactly one runner, so one runner and one order mean
   the same thing there. `batchLabel` is what makes two
-  hundred bulk-generated vouchers read as one promotion. A `CATEGORY_PRICE`
-  promotion never uses `usageLimit` at all — its caps live on its price rows,
-  per category — so `isExhausted` answers for both shapes, and such a promotion
-  is Fully Used only once **every** category it reprices has filled. There are
+  hundred bulk-generated vouchers read as one promotion. An automatic or
+  shared-code `CATEGORY_PRICE` promotion leaves `PromoCode.usageLimit` null —
+  its caps live on its `PromoCategoryPrice` rows, per category — while a
+  single-use `CATEGORY_PRICE` voucher (`a634f85`) sets `PromoCode.usageLimit = 1`
+  with `PromoCategoryPrice.usageLimit = null` so one voucher reprices one
+  runner; `isExhausted` answers for both shapes, and an order-uncapped
+  repricing promotion is Fully Used only when **every** category it reprices
+  carries a cap and has filled. There are
   no order minimums left: `minSubtotal` and `minRunners` went with the kinds
   that used them. **`automatic`** is the promotion nobody
   types: it applies on its own to any qualifying order, and `code` then holds

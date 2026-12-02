@@ -1345,15 +1345,16 @@ export function unknownPromoCodeError(code: string): string {
 export function isExhausted(
   promo: Pick<PromoTerms, 'usageLimit' | 'usageCount' | 'categoryPrices'>,
 ): boolean {
-  const capped = categoryPricesOf(promo as PromoTerms).filter(
-    entry => categoryPriceRemaining(entry) !== null,
-  );
-  if (capped.length > 0) {
-    return capped.every(entry => (categoryPriceRemaining(entry) ?? 0) <= 0);
+  const limit = positive(promo.usageLimit);
+  if (limit !== null && promo.usageCount >= limit) return true;
+
+  const entries = categoryPricesOf(promo as PromoTerms);
+  if (entries.length > 0) {
+    if (entries.some(entry => categoryPriceRemaining(entry) === null)) return false;
+    return entries.every(entry => (categoryPriceRemaining(entry) ?? 0) <= 0);
   }
 
-  const limit = positive(promo.usageLimit);
-  return limit !== null && promo.usageCount >= limit;
+  return false;
 }
 
 /**

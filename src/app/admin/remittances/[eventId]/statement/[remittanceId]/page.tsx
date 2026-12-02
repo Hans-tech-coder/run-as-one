@@ -642,9 +642,11 @@ export default async function RemittanceStatementPage({
             label={
               isVoided && frozen
                 ? 'Balance Recorded at Time of Payout (Before Void)'
-                : statement.settlementKind === 'PARTIAL_PAYOUT' && statement.computation.balanceAfter === 0
-                  ? 'Balance as of This Cutoff (Partial Payout — Ongoing Event)'
-                  : BALANCE_AFTER_LABELS[statement.computation.balanceState]
+                : isVoided && !frozen
+                  ? 'Current Balance (This Payout Voided)'
+                  : statement.settlementKind === 'PARTIAL_PAYOUT' && statement.computation.balanceAfter === 0
+                    ? 'Balance as of This Cutoff (Partial Payout — Ongoing Event)'
+                    : BALANCE_AFTER_LABELS[statement.computation.balanceState]
             }
             value={
               isVoided && !frozen

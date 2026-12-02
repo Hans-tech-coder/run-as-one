@@ -248,15 +248,19 @@ async function handBackPromos(
       select: { id: true, paused: true, validFrom: true, validUntil: true },
     });
     if (!promo || !promoStillActive(promo, now)) continue;
-    const [row] = await tx.$queryRaw<{ usageCount: number; discountType: string }[]>(
-      Prisma.sql`SELECT "usageCount", "discountType" FROM "PromoCode" WHERE "id" = ${promo.id} FOR UPDATE`,
+    const [row] = await tx.$queryRaw<{ usageLimit: number | null; usageCount: number; discountType: string }[]>(
+      Prisma.sql`SELECT "usageLimit", "usageCount", "discountType" FROM "PromoCode" WHERE "id" = ${promo.id} FOR UPDATE`,
     );
     if (!row) continue;
-    const back = promoHandBackFor(row.discountType, {
-      hasPromoPrice: code === order.promoCode && runner.promoPrice !== null,
-      share,
-      lastRunner,
-    });
+    const back = promoHandBackFor(
+      row.discountType,
+      {
+        hasPromoPrice: code === order.promoCode && runner.promoPrice !== null,
+        share,
+        lastRunner,
+      },
+      row.usageLimit,
+    );
     let categoryId: string | null = null;
     if (back.seat) {
       const [seat] = await tx.$queryRaw<{ usageCount: number }[]>(

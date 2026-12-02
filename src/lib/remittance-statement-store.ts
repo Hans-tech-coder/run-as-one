@@ -12,7 +12,7 @@ import {
   type StatementOrder,
 } from './remittance-statement';
 import { asRemittanceKind } from './settlement';
-import { totalsByEvent } from './settlement-store';
+import { totalsByEvent, type SettlementDbClient } from './settlement-store';
 
 /**
  * **Database reads behind a remittance statement** (`REMITTANCE_STATEMENT_PLAN.md`):
@@ -35,6 +35,7 @@ export async function buildLiveStatementSnapshot({
   forcePartial = false,
   targetRemittanceId = null,
   now = new Date(),
+  db = prisma,
 }: {
   eventId: string;
   thisPayout: number;
@@ -47,8 +48,10 @@ export async function buildLiveStatementSnapshot({
    */
   targetRemittanceId?: string | null;
   now?: Date;
+  /** Optional transaction client so `POST /api/admin/remittances` builds under an Event row lock. */
+  db?: SettlementDbClient;
 }): Promise<RemittanceStatementV1 | null> {
-  const event = await prisma.event.findUnique({
+  const event = await db.event.findUnique({
     where: { id: eventId },
     select: {
       id: true,
@@ -62,8 +65,8 @@ export async function buildLiveStatementSnapshot({
   if (!event) return null;
 
   const [settlementOf, paidOrders, allRemittances] = await Promise.all([
-    totalsByEvent([event.id]),
-    prisma.registration.findMany({
+    totalsByEvent([event.id], db),
+    db.registration.findMany({
       where: { eventId: event.id, status: 'PAID' },
       orderBy: { createdAt: 'asc' },
       select: {
@@ -103,7 +106,7 @@ export async function buildLiveStatementSnapshot({
     }),
     // Ordered chronologically so `assignPayoutNumbers` gives gap-free active
     // payout numbers while preserving frozen numbers on already-sent statements.
-    prisma.remittance.findMany({
+    db.remittance.findMany({
       where: { eventId: event.id },
       orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, kind: true, amount: true, paidOn: true, method: true, status: true, statement: true },
@@ -118,7 +121,7 @@ export async function buildLiveStatementSnapshot({
 
   const promoBatchLabels = new Map<string, string>();
   if (usedCodes.size > 0) {
-    const promos = await prisma.promoCode.findMany({
+    const promos = await db.promoCode.findMany({
       where: {
         organizerId: event.organizerId,
         code: { in: [...usedCodes] },

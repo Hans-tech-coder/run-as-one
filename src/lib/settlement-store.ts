@@ -19,6 +19,7 @@
  * client's four figures are the very numbers staff settle by.
  */
 
+import type { Prisma } from '@prisma/client';
 import prisma from './db';
 import { can, reachableEvents, type Actor } from './actor';
 import { mostRecentFirst } from './event-schedule';
@@ -70,9 +71,11 @@ export type EventSettlementRow = {
  * events — the two reads below through `remittance:manage`, a client's payout
  * summary through `event:view-payout` (`client-payout.ts`).
  */
-export async function totalsByEvent(eventIds: string[]) {
+export type SettlementDbClient = Prisma.TransactionClient | typeof prisma;
+
+export async function totalsByEvent(eventIds: string[], db: SettlementDbClient = prisma) {
   const [orders, changes, switches, remittances, refunds] = await Promise.all([
-    prisma.registration.groupBy({
+    db.registration.groupBy({
       by: ['eventId'],
       where: { eventId: { in: eventIds }, status: 'PAID' },
       _count: { _all: true },
@@ -82,7 +85,7 @@ export async function totalsByEvent(eventIds: string[]) {
     }),
     // By status as well as event, because a refund still owed is shown apart
     // from one paid. Only on PAID orders, the orders' own rule (settlement.ts).
-    prisma.categoryChange.groupBy({
+    db.categoryChange.groupBy({
       by: ['eventId', 'status'],
       where: { eventId: { in: eventIds }, status: { in: MOVED_CHANGE_STATUSES }, registration: { status: 'PAID' } },
       _count: { _all: true },
@@ -92,7 +95,7 @@ export async function totalsByEvent(eventIds: string[]) {
     // that came in late is never applied, and only while the receipt they moved
     // is PAID. A ₱0 switch (a rider, back to pickup) adds nothing and is not
     // counted as one.
-    prisma.logisticsChange.groupBy({
+    db.logisticsChange.groupBy({
       by: ['eventId'],
       where: {
         eventId: { in: eventIds },
@@ -103,14 +106,14 @@ export async function totalsByEvent(eventIds: string[]) {
       _count: { _all: true },
       _sum: { totalCharged: true, fee: true, transactionFee: true },
     }),
-    prisma.remittance.groupBy({
+    db.remittance.groupBy({
       by: ['eventId', 'kind'],
       where: { eventId: { in: eventIds }, status: 'RECORDED' },
       _sum: { amount: true },
     }),
     // Runners refunded out of a paid order (REFUND_PLAN.md). By status and
     // payer, since what is still due and what the organizer paid read apart.
-    prisma.runnerRefund.groupBy({
+    db.runnerRefund.groupBy({
       by: ['eventId', 'status', 'paidBy'],
       where: { eventId: { in: eventIds }, status: { in: ACTIVE_REFUND_STATUSES }, registration: { status: 'PAID' } },
       _count: { _all: true },

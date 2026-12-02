@@ -240,7 +240,13 @@ function AppliedToNote({
   categories: { id: string; name: string }[];
   participants: { categoryId: string }[];
 }) {
-  if (part.type !== "PERCENTAGE" && part.type !== "FIXED") return null;
+  if (
+    part.type !== "PERCENTAGE" &&
+    part.type !== "FIXED" &&
+    !(part.type === "CATEGORY_PRICE" && part.usageLimit === 1)
+  ) {
+    return null;
+  }
   const discounted = part.salePriceByRunner
     .map((price, i) => (price !== null ? i : -1))
     .filter((i) => i !== -1);

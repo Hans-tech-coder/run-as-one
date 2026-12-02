@@ -110,6 +110,9 @@ const order = (o: Partial<MoneyOrder>): MoneyOrder => ({
 // Trap 2: promo per kind.
 same('seat', promoHandBackFor('CATEGORY_PRICE', { hasPromoPrice: true, share: 100, lastRunner: false }), { uses: 0, seat: true });
 same('seat last', promoHandBackFor('CATEGORY_PRICE', { hasPromoPrice: true, share: 100, lastRunner: true }), { uses: 1, seat: true });
+same('seat voucher discounted runner on group', promoHandBackFor('CATEGORY_PRICE', { hasPromoPrice: true, share: 100, lastRunner: false }, 1), { uses: 1, seat: false });
+same('seat voucher full-price runner on group', promoHandBackFor('CATEGORY_PRICE', { hasPromoPrice: false, share: 0, lastRunner: false }, 1), { uses: 0, seat: false });
+same('seat voucher full-price last runner', promoHandBackFor('CATEGORY_PRICE', { hasPromoPrice: false, share: 0, lastRunner: true }, 1), { uses: 0, seat: false });
 same('percent', promoHandBackFor('PERCENTAGE', { hasPromoPrice: false, share: 100, lastRunner: false }), { uses: 1, seat: false });
 same('fixed no share', promoHandBackFor('FIXED', { hasPromoPrice: false, share: 0, lastRunner: true }), { uses: 0, seat: false });
 same('deal not last', promoHandBackFor('BUY_X_GET_Y', { hasPromoPrice: false, share: 100, lastRunner: false }), { uses: 0, seat: false });

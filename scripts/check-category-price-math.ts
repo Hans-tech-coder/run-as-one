@@ -141,6 +141,33 @@ check(
   30,
 );
 
+// ── Mixed capped + uncapped categories: sold-out 10K never shuts off uncapped 5K ─
+const mixedUncapped = promoWith([
+  { categoryId: TEN_K, price: 90_000, usageLimit: 30, usageCount: 30 },
+  { categoryId: FIVE_K, price: 60_000, usageLimit: null, usageCount: 0 },
+]);
+check('a sold-out capped category alongside an uncapped category is not exhausted', isExhausted(mixedUncapped), false);
+check('the uncapped category stays slashed on the event page', [...categorySalePrices([mixedUncapped], categories).keys()], [FIVE_K]);
+check('applyPromo still discounts the runner in the uncapped 5K category', applyPromo(mixedUncapped, order)?.amount, 20_000);
+
+// ── Single-use CATEGORY_PRICE voucher (`usageLimit: 1`, category caps null) ──
+const categoryVoucherOpen: PromoTerms = {
+  ...promoWith([
+    { categoryId: TEN_K, price: 90_000, usageLimit: null, usageCount: 0 },
+    { categoryId: FIVE_K, price: 60_000, usageLimit: null, usageCount: 0 },
+  ]),
+  automatic: false,
+  usageLimit: 1,
+  usageCount: 0,
+};
+check('an unused single-use category-price voucher is not exhausted', isExhausted(categoryVoucherOpen), false);
+check('a single-use category-price voucher reprices only one runner', applyPromo(categoryVoucherOpen, order)?.amount, 30_000);
+check(
+  'a claimed single-use category-price voucher reads as exhausted',
+  isExhausted({ ...categoryVoucherOpen, usageCount: 1 }),
+  true,
+);
+
 // ── The other kind is unchanged ─────────────────────────────────────────────
 const group: PromoTerms = {
   ...uncapped,
