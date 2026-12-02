@@ -13,6 +13,7 @@ import {
 } from '../../registration-opening';
 import EventOptionsPanel from '../../EventOptionsPanel';
 import AddOnsPanel from '../../AddOnsPanel';
+import type { CategoryGroupFault } from '@/lib/category-group';
 import { blankCategory, type CategoryDraft } from '../../category-draft';
 import type { BibMedalFault } from '@/lib/bib-medal';
 import { DEFAULT_EVENT_TYPE, type EventType } from '@/lib/event-type';
@@ -87,6 +88,7 @@ export default function EditEventPage({ params }: { params: Promise<{ id: string
 
   const [categories, setCategories] = useState<CategoryDraft[]>([blankCategory()]);
   const [bibMedalFault, setBibMedalFault] = useState<BibMedalFault | null>(null);
+  const [categoryGroupFault, setCategoryGroupFault] = useState<CategoryGroupFault | null>(null);
 
   // The client runs registration elsewhere and we only post results. Set when
   // the race is created (/admin/results/new) and never changed here — the
@@ -217,6 +219,9 @@ export default function EditEventPage({ params }: { params: Promise<{ id: string
         else if (data.bibMedalFault) {
           setBibMedalFault(data.bibMedalFault);
           document.getElementById(`bibMedal-${data.bibMedalFault.index}-${data.bibMedalFault.field}`)?.focus();
+        } else if (data.categoryGroupFault) {
+          setCategoryGroupFault(data.categoryGroupFault);
+          document.getElementById(`category-${data.categoryGroupFault.index}-${data.categoryGroupFault.field}`)?.focus();
         } else if (data.errors?.photoAlbums) {
           const index = Number(data.photoAlbumIndex) || 0;
           setAlbumError({ index, message: data.errors.photoAlbums });
@@ -321,11 +326,13 @@ export default function EditEventPage({ params }: { params: Promise<{ id: string
             onChange={next => {
               setCategories(next);
               setBibMedalFault(null);
+              setCategoryGroupFault(null);
             }}
             onError={setError}
             onBusyChange={posterBusy}
             resultsOnly={resultsOnly}
             bibMedalFault={bibMedalFault}
+            categoryGroupFault={categoryGroupFault}
           />
 
           {/* Everything about selling an entry. A results-only event sells

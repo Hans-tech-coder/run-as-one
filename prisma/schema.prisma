@@ -288,8 +288,14 @@ model Category {
   name           String
   /// "42K" for a race. Empty for a fun run package, which has no distance.
   distance       String
-  /// Centavos
+  /// Centavos, for ONE runner. A couple category holds half of its couple
+  /// price, so everything that sums runners (money, refunds, statements) needs
+  /// no second reading; a person reads `unitPrice` in src/lib/category-group.ts.
   price          Int
+  /// How many runners one entry in this option is: 1 for solo, 2 for a couple.
+  /// An order with a couple is exactly its two runners, so the order is the
+  /// pair and no pair id is stored. Owned by src/lib/category-group.ts.
+  groupSize      Int                  @default(1)
   /// Poster showing what a package includes. Races leave this null.
   imageUrl       String?
   /// How many runners this option can take. Null means uncapped, which is what

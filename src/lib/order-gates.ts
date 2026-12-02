@@ -11,7 +11,9 @@
  * 2. results-only → 400, refused before anything else about the order, since
  *    its client runs sign-ups elsewhere;
  * 3. every runner in one of this event's own options (an option from another
- *    event would be priced at ₱0 and skip the caps); then every runner's
+ *    event would be priced at ₱0 and skip the caps); a couple category only on
+ *    an order that is exactly its two runners (lib/category-group.ts); then
+ *    every runner's
  *    first and last name, as text with something in it (the forms require
  *    both, a direct post does not have to);
  * 4. a guardian for every runner 12 or under on race day (lib/minor-consent.ts);
@@ -28,6 +30,7 @@
  * (STAFF_REGISTRATION_PLAN.md step 0), so a third door cannot drift from them.
  */
 
+import { participantGroupError } from './category-group';
 import { isPublished } from './event-visibility';
 import { hasFinished } from './event-schedule';
 import { participantGuardianError } from './minor-consent';
@@ -50,7 +53,7 @@ export type GatedEvent = Parameters<typeof isPublished>[0] &
     resultsOnly: boolean;
     registrationPaused: boolean;
     date: unknown;
-    categories: { id: string }[];
+    categories: { id: string; name: string; groupSize: number }[];
   };
 
 export type GateRefusal = { error: string; status: 400 | 404 | 409 };
@@ -68,6 +71,9 @@ export function checkoutGateRefusal(
 
   const categoryProblem = participantCategoryError(participants, event.categories);
   if (categoryProblem) return { error: categoryProblem, status: 400 };
+
+  const groupProblem = participantGroupError(participants, event.categories);
+  if (groupProblem) return { error: groupProblem, status: 400 };
 
   const nameProblem = participantNameError(participants);
   if (nameProblem) return { error: nameProblem, status: 400 };

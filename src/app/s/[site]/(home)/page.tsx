@@ -96,7 +96,7 @@ export default async function Home({ params }: { params: Promise<{ site: string 
       include: {
         // `name` and `sortOrder` are for the card's distance chips only.
         categories: {
-          select: { id: true, name: true, slotLimit: true, closed: true, bibMedalOfId: true, opensAt: true },
+          select: { id: true, name: true, slotLimit: true, closed: true, bibMedalOfId: true, opensAt: true, groupSize: true },
           orderBy: { sortOrder: 'asc' },
         },
         client: EVENT_SITE_CLIENT,

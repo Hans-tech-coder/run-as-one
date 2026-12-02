@@ -3,6 +3,15 @@
 // safe for the wizards to import — see the note below.
 import { today } from '@/lib/event-schedule';
 import { formatPesos } from '@/lib/money';
+import { groupSizeOf } from '@/lib/category-group';
+// What a couple order changes. It imports only types back from here.
+import {
+  coupleCapError,
+  coupleGroupDealError,
+  coupleOneRunnerError,
+  fixedShares,
+  isCoupleOrder,
+} from '@/lib/couple-promo';
 
 /**
  * Promo codes: what kinds exist, when one applies, and what it takes off.
@@ -322,8 +331,10 @@ export interface PromoTerms {
 /** One runner's category, and what that category lists at today. */
 export interface RunnerCategory {
   categoryId: string;
-  /** Centavos, before any promotion. `Category.price`. */
+  /** Centavos, before any promotion. `Category.price`, so per runner. */
   listPrice: number;
+  /** `Category.groupSize`: 2 for a runner in a couple. Absent reads as solo. */
+  groupSize?: number;
 }
 
 /** The order a code is being applied to. Every amount is centavos. */
@@ -572,7 +583,7 @@ export function discountAmountFor(promo: PromoTerms, order: OrderBasis): number 
         order.subtotal,
       );
     case DISCOUNT_TYPES.BUY_X_GET_Y: {
-      const free = freeRunnerCount(promo, order.runnerPrices.length);
+      const free = freeRunnerCount(promo, order);
       if (free <= 0) return 0;
       // The cheapest runners are the free ones. Any rule has to pick some, and
       // this is the one an organizer can defend to a group who ordered a mix
@@ -657,6 +668,10 @@ export function runnersLeft(promo: Pick<PromoTerms, 'usageLimit' | 'usageCount'>
  *    rounded down to the centavo — the whole entry for FREE_ENTRY, read as
  *    100% rather than off its unused `discountValue`.
  *
+ * A couple (lib/couple-promo.ts) is both runners or neither: with fewer places
+ * left than runners nobody is discounted, and a FIXED amount comes off the two
+ * together, once.
+ *
  * **Most expensive first** is the opposite of `BUY_X_GET_Y`'s cheapest-first,
  * and on purpose: a free runner is a gift an organizer defends by giving away
  * the smaller entry, but a limited discount is the group's to use, and it
@@ -674,6 +689,9 @@ export function perRunnerSavings(promo: PromoTerms, order: OrderBasis): number[]
   const only = new Set(promoCategoryIdsOf(promo));
   const left = runnersLeft(promo);
 
+  const couple = isCoupleOrder(order);
+  if (couple && left !== null && left < order.runnerPrices.length) return savings;
+
   const chosen = order.runnerPrices
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry, index }) => {
@@ -684,6 +702,16 @@ export function perRunnerSavings(promo: PromoTerms, order: OrderBasis): number[]
     })
     .sort((a, b) => (a.entry === b.entry ? a.index - b.index : b.entry - a.entry))
     .slice(0, left === null ? undefined : left);
+
+  if (couple && type === DISCOUNT_TYPES.FIXED) {
+    // In runner order, so the odd centavo is the first runner's.
+    const pair = [...chosen].sort((a, b) => a.index - b.index);
+    const shares = fixedShares(value, pair.map(({ entry }) => entry));
+    pair.forEach(({ index }, i) => {
+      savings[index] = shares[i];
+    });
+    return savings;
+  }
 
   for (const { entry, index } of chosen) {
     savings[index] =
@@ -720,6 +748,9 @@ export function runnersDiscounted(promo: PromoTerms, order: OrderBasis): number 
  * same amount, so the order changes nothing about the money; it decides only
  * which cards say the promotion price, and "the first two of you" is the one
  * rule a group can check against the form they filled in.
+ *
+ * A couple is never split: with fewer seats or uses left than its two runners,
+ * neither gets the price (lib/couple-promo.ts).
  */
 export function categoryPriceSavings(promo: PromoTerms, order: OrderBasis): number[] {
   if (asDiscountType(promo.discountType) !== DISCOUNT_TYPES.CATEGORY_PRICE) {
@@ -744,6 +775,14 @@ export function categoryPriceSavings(promo: PromoTerms, order: OrderBasis): numb
   // Null for a shared code and an automatic promotion, whose only caps are
   // the seats.
   let promoLeft = runnersLeft(promo) ?? Number.POSITIVE_INFINITY;
+
+  if (isCoupleOrder(order)) {
+    const needed = order.runnerCategories.length;
+    const short = order.runnerCategories.some(
+      runner => priced.has(runner.categoryId) && (left.get(runner.categoryId) ?? 0) < needed,
+    );
+    if (short || promoLeft < needed) return order.runnerCategories.map(() => 0);
+  }
 
   return order.runnerCategories.map((runner, index) => {
     const entry = priced.get(runner.categoryId);
@@ -819,11 +858,13 @@ export function promoGroupSize(promo: PromoTerms | null | undefined): number | n
  * not let a group past `buy + get` in the first place; this is the same rule
  * said again where the money is decided, so an order that arrived some other
  * way is worth what the wizard would have quoted.
+ *
+ * None on a couple order: its two runners are one entry (lib/couple-promo.ts).
  */
-export function freeRunnerCount(promo: PromoTerms, runners: number): number {
+export function freeRunnerCount(promo: PromoTerms, order: OrderBasis): number {
   const group = promoGroupSize(promo);
-  if (!group) return 0;
-  return runners >= group ? (positive(promo.getQuantity) ?? 0) : 0;
+  if (!group || isCoupleOrder(order)) return 0;
+  return order.runnerPrices.length >= group ? (positive(promo.getQuantity) ?? 0) : 0;
 }
 
 /**
@@ -840,12 +881,12 @@ export function freeRunnerCount(promo: PromoTerms, runners: number): number {
  * Runner 1 as free would be true arithmetic and a confusing thing to read
  * beside a card the group filled in first.
  */
-export function freeRunnerIndexes(promo: PromoTerms, runnerPrices: number[]): number[] {
+export function freeRunnerIndexes(promo: PromoTerms, order: OrderBasis): number[] {
   if (asDiscountType(promo.discountType) !== DISCOUNT_TYPES.BUY_X_GET_Y) return [];
-  const free = freeRunnerCount(promo, runnerPrices.length);
+  const free = freeRunnerCount(promo, order);
   if (free <= 0) return [];
 
-  return runnerPrices
+  return order.runnerPrices
     .map((price, index) => ({ price, index }))
     .sort((a, b) => (a.price === b.price ? b.index - a.index : a.price - b.price))
     .slice(0, free)
@@ -871,12 +912,14 @@ export function freeRunnerIndexes(promo: PromoTerms, runnerPrices: number[]): nu
  * no more (`promoGroupSize`), which is where step 1 stops accepting runners,
  * so an order sitting at six on a "register 5, get 1" has claimed everything
  * there is to claim — a second offer there would be inviting a group into a
- * seventh runner the promotion cannot pay for.
+ * seventh runner the promotion cannot pay for. A couple is never offered one.
  */
 export function freeSlotOffer(
   promo: PromoTerms | null | undefined,
-  runners: number,
+  order: OrderBasis,
 ): { needed: number; free: number } | null {
+  if (isCoupleOrder(order)) return null;
+  const runners = order.runnerPrices.length;
   const group = promoGroupSize(promo);
   const buy = positive(promo?.buyQuantity);
   const get = positive(promo?.getQuantity);
@@ -923,7 +966,7 @@ export function applyPromo(
     label: describePromo(promo),
     usageLimit: promo.usageLimit,
     automatic: promo.automatic === true,
-    freeRunners: freeRunnerIndexes(promo, order.runnerPrices),
+    freeRunners: freeRunnerIndexes(promo, order),
     // Only ever true for a FREE_ENTRY promotion or a pacer code that carries
     // the waiver: nothing else in this app may reach a fee. See
     // `platformFeeAfterDiscount`.
@@ -1162,10 +1205,11 @@ export interface CategorySalePrice {
  */
 export function categorySalePrices(
   promos: readonly PromoTerms[],
-  categories: readonly { id: string; price: number }[],
+  categories: readonly { id: string; price: number; groupSize?: number }[],
   at: number = Date.now(),
 ): Map<string, CategorySalePrice> {
   const sale = new Map<string, CategorySalePrice>();
+  const groupSizes = new Map(categories.map(category => [category.id, groupSizeOf(category)]));
   const listPrices = new Map(categories.map(category => [category.id, category.price]));
 
   for (const promo of promos) {
@@ -1180,8 +1224,9 @@ export function categorySalePrices(
       // A category whose seats have gone is simply back at its own price. It
       // is dropped here rather than shown struck through with "0 left",
       // because a price nobody can still get is not a price.
+      // Nor is one left to a couple, which takes two or none.
       const remaining = categoryPriceRemaining(entry);
-      if (remaining !== null && remaining <= 0) continue;
+      if (remaining !== null && remaining < (groupSizes.get(entry.categoryId) ?? 1)) continue;
 
       const existing = sale.get(entry.categoryId);
       if (existing && existing.salePrice <= entry.price) continue;
@@ -1253,13 +1298,19 @@ export function promoCodeError(
   }
 
   const runners = order.runnerPrices.length;
+  const couple = isCoupleOrder(order);
 
   const group = promoGroupSize(promo);
+  // Before the group's size, which would tell a couple to add runners.
+  if (group && couple) return coupleGroupDealError(promo.code);
   if (group && runners < group) {
     return `${promo.code} gives you ${positive(promo.getQuantity)} free when ${positive(promo.buyQuantity)} register, so it needs ${group} runners on one order — you have ${runners}.`;
   }
 
   const only = promoCategoryIdsOf(promo);
+
+  // Before "register that runner on their own", which a couple cannot do.
+  if (couple && coversOneRunner(promo)) return coupleOneRunnerError(promo.code);
 
   // A free entry with the admin fee waived is for one runner on an order of
   // one (owner, 2026-10-30), and refused on a group rather than applied to
@@ -1302,6 +1353,21 @@ export function promoCodeError(
       return names.length > 0
         ? `${promo.code} is only for ${joinNames(names)} runners.`
         : `${promo.code} is only for runners in certain categories, and nobody on this order is in one.`;
+    }
+  }
+
+  // Both runners of a couple or neither (lib/couple-promo.ts), said by its
+  // reason: "takes nothing off" would hide that a solo runner could still use it.
+  if (couple && isPricedIn(type)) {
+    const entries = categoryPricesOf(promo).filter(entry =>
+      order.runnerCategories.some(runner => runner.categoryId === entry.categoryId),
+    );
+    if (type !== DISCOUNT_TYPES.CATEGORY_PRICE || entries.length > 0) {
+      const caps = [runnersLeft(promo), ...entries.map(categoryPriceRemaining)].filter(
+        (left): left is number => left !== null,
+      );
+      const problem = coupleCapError(promo, caps.length > 0 ? Math.min(...caps) : null);
+      if (problem) return problem;
     }
   }
 

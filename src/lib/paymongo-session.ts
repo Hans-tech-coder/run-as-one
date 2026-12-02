@@ -165,7 +165,7 @@ type StoredOrder = {
   runners: {
     categoryId: string;
     singletSize: string;
-    category: { id: string; name: string; price: number; inclusions: string[] };
+    category: { id: string; name: string; price: number; groupSize: number; inclusions: string[] };
     runnerNo?: number;
     /** The runner's stored `RunnerAddOn` lines, every field a snapshot. */
     addOns?: { name: string; option: string | null; unitPrice: number; quantity: number }[];

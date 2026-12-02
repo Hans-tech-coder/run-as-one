@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import publicDb from '@/lib/public-db';
 import { CLOSED_NOW_SQL, closedNow } from '@/lib/bib-medal';
+import { groupSizeOf, usableSlots } from '@/lib/category-group';
 import { isPublished } from '@/lib/event-visibility';
 import { takenSlotsByCategory } from '@/lib/slot-holds';
 
@@ -102,13 +103,22 @@ export type SlotLimited = {
    */
   bibMedalOfId: string | null;
   opensAt: Date | string | null;
+  /**
+   * 1 for solo, 2 for a couple (lib/category-group.ts), required for the same
+   * reason: without it a couple option would sell its last single slot.
+   */
+  groupSize: number;
 };
 
 /** A category with its slot arithmetic already done. */
 export type CategorySlots = {
   /** Runners already holding a slot in this option. */
   slotsTaken: number;
-  /** How many are left, or null when the option is uncapped. */
+  /**
+   * How many runner slots are left, or null when the option is uncapped. In
+   * runners for a couple too, but only whole couples: one left over reads as 0
+   * here. A person reads it through `unitsLeft`.
+   */
   slotsLeft: number | null;
   isFull: boolean;
   /** Few enough left that the number is worth showing — see LAST_CALL_SLOTS. */
@@ -172,7 +182,11 @@ export function withSlotCounts<T extends SlotLimited>(
     // A closed option has none left whatever its cap says, including no cap at
     // all. Zero rather than a separate branch, so the FULL chip, the event's
     // FULL state and the sole-open-option rule all follow from this one line.
-    const slotsLeft = category.closed ? 0 : capped ? Math.max(0, limit - slotsTaken) : null;
+    const slotsLeft = category.closed
+      ? 0
+      : capped
+        ? usableSlots(Math.max(0, limit - slotsTaken), groupSizeOf(category))
+        : null;
     return {
       ...category,
       slotsTaken,
@@ -452,10 +466,14 @@ export async function lockEventRow(
  * `allowClosed` is for staff putting an existing order back (the status route):
  * closing an option stops new runners, not the ones already in it, the same
  * line `lockEventRow` draws for a closed race. The cap still applies to them.
+ *
+ * `groupSize` is re-read there too. An option can still switch between solo and
+ * couple while it has no runners, and an order priced and gated before that
+ * switch must not land after it.
  */
 export async function reserveSlots(
   tx: any,
-  categories: (Pick<SlotLimited, 'id' | 'slotLimit'> & { name: string })[],
+  categories: (Pick<SlotLimited, 'id' | 'slotLimit' | 'groupSize'> & { name: string })[],
   participants: { categoryId?: string }[],
   { allowClosed = false }: { allowClosed?: boolean } = {},
 ): Promise<void> {
@@ -472,16 +490,28 @@ export async function reserveSlots(
   // Ordered by id so two transactions locking the same event's options always
   // take them in the same order, which is what stops them deadlocking on each
   // other.
-  const lockRows = (ids: string[], lock: Prisma.Sql): Promise<{ id: string; closed: boolean }[]> =>
+  const lockRows = (ids: string[], lock: Prisma.Sql): Promise<{ id: string; closed: boolean; groupSize: number }[]> =>
     ids.length === 0
       ? Promise.resolve([])
       : tx.$queryRaw(
-          Prisma.sql`SELECT "id", ${Prisma.raw(CLOSED_NOW_SQL)} AS "closed" FROM "Category" WHERE "id" IN (${Prisma.join(
+          Prisma.sql`SELECT "id", "groupSize", ${Prisma.raw(CLOSED_NOW_SQL)} AS "closed" FROM "Category" WHERE "id" IN (${Prisma.join(
             [...ids].sort(),
           )}) ORDER BY "id" ${lock}`,
         );
   const cappedRows = await lockRows(cappedIds, Prisma.sql`FOR UPDATE`);
   const uncappedRows = await lockRows(uncappedIds, Prisma.sql`FOR SHARE`);
+
+  if (!allowClosed) {
+    const sizes = new Map([...cappedRows, ...uncappedRows].map(row => [row.id, row.groupSize]));
+    const moved = categories.find(
+      category => wanted.has(category.id) && (sizes.get(category.id) ?? category.groupSize) !== category.groupSize,
+    );
+    if (moved) {
+      throw new SlotsUnavailableError(
+        `${moved.name} was changed while you were checking out. Nothing has been charged. Reload the page and pick your category again.`,
+      );
+    }
+  }
 
   const closedIds = new Set(
     allowClosed ? [] : [...cappedRows, ...uncappedRows].filter(row => row.closed).map(row => row.id),

@@ -123,7 +123,11 @@ shape:
   deleted** (the DELETE route answers 409 naming the count).
 - **Category** — what a runner buys. A `RACE` event's categories carry a
   `distance` (`"10K"`); a `FUN_RUN`'s carry a package `imageUrl` and no distance.
-  `inclusions` is a string[]. `price` in centavos. `slotLimit` caps how many
+  `inclusions` is a string[]. `price` in centavos, **always per runner**.
+  **`groupSize`** (1 solo, 2 couple, default 1; migration
+  `20261202090000_category_group_size`) is how many runners one entry takes: a
+  couple stores half its price, and a person reads `unitPrice`
+  (§5 `category-group.ts`). `slotLimit` caps how many
   runners it can take (null = uncapped) — per option rather than per event,
   because a full 10K says nothing about the 5K beside it. **`sortOrder` is its
   place in the event's list, fixed at creation** (the order the organizer
@@ -346,7 +350,8 @@ shape:
   a figure it no longer charges. **The cap is per category and counted in
   runners**, unlike `PromoCode.usageLimit` which counts orders — 50 seats on the
   10K and 30 on the 5K are two decisions, and a group of three eats three of
-  them. An edit **updates these rows in place and never replaces them**, because
+  them. A couple category's price here is per runner too, and its cap counts
+  runners (two per couple, even only). An edit **updates these rows in place and never replaces them**, because
   deleting one would reset its `usageCount` and let a capped early bird be sold
   all over again.
   Unique on **`[organizerId, code]`**, not on

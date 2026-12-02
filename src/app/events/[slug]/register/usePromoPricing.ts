@@ -49,7 +49,7 @@ import {
  */
 
 type PricedEvent = {
-  categories: { id: string; price: number }[];
+  categories: { id: string; price: number; groupSize: number }[];
   shirtSizeUpcharge?: number | null;
 };
 
@@ -200,7 +200,7 @@ export function usePromoPricing({
       (promoStatus(candidate, now) === "ACTIVE" ||
         (lockedAt !== null && promoStatus(candidate, lockedAt) === "ACTIVE")),
   );
-  const groupOffer = freeSlotOffer(groupPromo, participants.length);
+  const groupOffer = freeSlotOffer(groupPromo, promoOrder);
 
   // And where that group ends. One registration covers one group: at buy + get
   // the promotion is fully claimed, so step 1 stops taking runners and the

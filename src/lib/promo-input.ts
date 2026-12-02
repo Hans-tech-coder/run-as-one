@@ -1,5 +1,6 @@
 import prisma from '@/lib/db';
 import { formatPesos, toCentavos } from '@/lib/money';
+import { groupSizeOf, isCouple, perRunnerPrice, unitPrice } from '@/lib/category-group';
 import { CATEGORY_ORDER } from '@/lib/category-order';
 import {
   DISCOUNT_TYPES,
@@ -371,6 +372,10 @@ function runnerLimitFromInput(
  *    is a price rise, and the checkout would decline to apply it anyway — so it
  *    is turned away here, where the organizer can still see which one it was.
  *
+ * A couple category's price is typed as the couple price and stored per runner,
+ * like the category's own (lib/category-group.ts). Its cap stays in runner
+ * seats, and is even: a couple takes two or none.
+ *
  * Any way of claiming it is allowed (owner, 2026-12-01): automatic, one shared
  * code, or single-use vouchers. Only an automatic one is drawn on the event
  * page — `categorySalePrices` skips the rest — so a code-only price is never
@@ -392,7 +397,7 @@ async function categoryPricesFromInput(
   // the one higher up the form.
   const categories = await prisma.category.findMany({
     where: { eventId },
-    select: { id: true, name: true, price: true },
+    select: { id: true, name: true, price: true, groupSize: true },
     orderBy: CATEGORY_ORDER,
   });
 
@@ -421,16 +426,23 @@ async function categoryPricesFromInput(
     // invent a number for the 5K.
     if (raw === null || raw === undefined || String(raw).trim() === '') continue;
 
-    const price = toCentavos(raw as number);
-    if (!Number.isFinite(price) || price < 0) {
+    const typed = toCentavos(raw as number);
+    if (!Number.isFinite(typed) || typed < 0) {
       return problem(
         `Enter a discounted price for ${category.name}, or leave it blank to keep its own price.`,
         categoryPriceField(category.id),
       );
     }
-    if (price >= category.price) {
+    if (typed >= unitPrice(category)) {
       return problem(
-        `${category.name} already costs ₱${formatPesos(category.price)}. Its promotion price has to be lower than that.`,
+        `${category.name} already costs ₱${formatPesos(unitPrice(category))}. Its promotion price has to be lower than that.`,
+        categoryPriceField(category.id),
+      );
+    }
+    const price = perRunnerPrice(typed, groupSizeOf(category));
+    if (price === null) {
+      return problem(
+        `The promotion price for ${category.name} has to split evenly between two runners. Use a whole peso amount, or an even number of centavos.`,
         categoryPriceField(category.id),
       );
     }
@@ -443,6 +455,12 @@ async function categoryPricesFromInput(
       if (!usageLimit) {
         return problem(
           `Enter how many runners get the ${category.name} promotion price, or leave it blank for no limit.`,
+          categorySeatsField(category.id),
+        );
+      }
+      if (isCouple(category) && usageLimit % 2 !== 0) {
+        return problem(
+          `${category.name} uses 2 runner seats per couple, so its limit has to be an even number.`,
           categorySeatsField(category.id),
         );
       }

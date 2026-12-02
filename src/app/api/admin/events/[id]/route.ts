@@ -25,7 +25,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const event = await db.event.findFirst({
       where: { id, organizerId: actor.orgId },
       include: {
-        categories: { orderBy: CATEGORY_ORDER },
+        // Whether an option is in use, which is what locks its solo-or-couple
+        // choice: any runner row, or a promotion price (update-event.ts).
+        categories: {
+          orderBy: CATEGORY_ORDER,
+          include: { _count: { select: { runners: true, promoPrices: true } } },
+        },
         bankAccounts: { orderBy: { sortOrder: 'asc' } },
         // Only the count: the edit form locks the distances-or-packages choice
         // once anyone has registered, because switching it changes what those
@@ -54,8 +59,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
     return NextResponse.json({
       ...event,
-      categories: event.categories.map((category) => ({
+      categories: event.categories.map(({ _count, ...category }) => ({
         ...category,
+        groupLocked: _count.runners + _count.promoPrices > 0,
         slotsTaken: taken.get(category.id) ?? 0,
       })),
       promotions,

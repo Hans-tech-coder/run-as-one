@@ -365,7 +365,7 @@ export async function PATCH(
       if (wantsStatus && !holdsSlot(existing.status) && holdsSlot(status)) {
         const categories = await tx.category.findMany({
           where: { eventId: existing.eventId },
-          select: { id: true, name: true, slotLimit: true },
+          select: { id: true, name: true, slotLimit: true, groupSize: true },
         });
         const runners = await tx.runner.findMany({
           where: { registrationId: id, deletedAt: null },

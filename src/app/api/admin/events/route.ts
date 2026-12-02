@@ -26,6 +26,7 @@ import { readClientLink } from '@/lib/client-store';
 import { cleanHighlights } from '@/lib/event-highlights';
 import { findProvince, inferProvince } from '@/lib/ph-address';
 import { offersBibMedal, readBibMedalOptions } from '@/lib/bib-medal';
+import { isCouple, readCategoryGroups } from '@/lib/category-group';
 import { syncBibMedalOption } from './bib-medal-save';
 
 export async function POST(request: Request) {
@@ -154,9 +155,20 @@ export async function POST(request: Request) {
       );
     }
 
+    // Solo or couple, and the price one runner of it pays. A couple price that
+    // cannot be halved is refused before anything is written.
+    const grouped = readCategoryGroups(
+      categories.map((cat: { slotLimit?: unknown }) => ({ ...cat, slotLimit: resultsOnly ? null : asSlotLimit(cat.slotLimit) })),
+      { resultsOnly, stored: new Map() },
+    );
+    if (!grouped.ok) {
+      return NextResponse.json({ error: grouped.error, categoryGroupFault: grouped.fault }, { status: 400 });
+    }
+    const couples = grouped.groups.map(isCouple);
+
     // The Bib + Medal options, refused before anything is written.
     const bibMedalOffered = offersBibMedal(asEventType(eventType), resultsOnly);
-    const bibMedal = readBibMedalOptions(categories, bibMedalOffered);
+    const bibMedal = readBibMedalOptions(categories, bibMedalOffered, couples);
     if (!bibMedal.ok) {
       return NextResponse.json({ error: bibMedal.error, bibMedalFault: bibMedal.fault }, { status: 400 });
     }
@@ -232,16 +244,18 @@ export async function POST(request: Request) {
               // A fun-run package has neither of these: no distance to run, and a
               // poster only if the organizer uploaded one.
               distance: cat.distance || '',
-              // Nothing is sold on a results-only race, so whatever the form
-              // still holds in these two fields is not a price or a cap.
-              price: resultsOnly ? 0 : toCentavos(cat.price),
+              // Solo or couple, and the price per runner: a couple's is half
+              // of the price typed (lib/category-group.ts). Nothing is sold on
+              // a results-only race, so whatever the form still holds in the
+              // price and slot fields is not a price or a cap.
+              ...grouped.groups[index],
               imageUrl: cat.imageUrl || null,
               // The form posts the textarea as typed; the list is what gets
               // stored, so blank lines and pasted bullets never reach the DB.
               inclusions: asInclusions(cat.inclusions),
               // Blank, 0 and anything unparseable all mean uncapped.
               slotLimit: resultsOnly ? null : asSlotLimit(cat.slotLimit),
-              closed: bibMedalOffered && cat.closed === true,
+              closed: bibMedalOffered && !couples[index] && cat.closed === true,
             })),
           },
         },

@@ -1,3 +1,5 @@
+import { SOLO_GROUP_SIZE } from '@/lib/category-group';
+
 /**
  * One row of the categories editor, in the shape the admin forms work in.
  *
@@ -16,6 +18,13 @@ export interface CategoryDraft {
   name: string;
   distance: string;
   price: number;
+  /**
+   * 1 for solo, 2 for a couple (lib/category-group.ts). `price` above is then
+   * the couple price, for both runners; the API stores it per runner.
+   */
+  groupSize: number;
+  /** Read-only: the option has runners or a promotion price, so it cannot switch. */
+  groupLocked?: boolean;
   imageUrl?: string;
   inclusions?: string;
   /**
@@ -58,5 +67,5 @@ export function blankBibMedal(): BibMedalDraft {
 }
 
 export function blankCategory(): CategoryDraft {
-  return { name: '', distance: '', price: 0, imageUrl: '', inclusions: '', slotLimit: '' };
+  return { name: '', distance: '', price: 0, groupSize: SOLO_GROUP_SIZE, imageUrl: '', inclusions: '', slotLimit: '' };
 }

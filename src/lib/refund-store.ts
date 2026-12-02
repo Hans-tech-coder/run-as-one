@@ -460,7 +460,7 @@ export async function voidRefund(actor: Actor, refundId: string, rawReason: unkn
     }
     const categories = await tx.category.findMany({
       where: { eventId: refund.eventId },
-      select: { id: true, name: true, slotLimit: true },
+      select: { id: true, name: true, slotLimit: true, groupSize: true },
     });
     // allowClosed: this runner was already in the option when it closed.
     await reserveSlots(tx, categories, [{ categoryId: refund.runner.categoryId }], { allowClosed: true });

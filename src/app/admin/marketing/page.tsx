@@ -74,7 +74,7 @@ export default async function MarketingPage() {
         // is a handful of rows per race — cheaper than a fetch per selection,
         // and it keeps the modal instant.
         categories: {
-          select: { id: true, name: true, distance: true, price: true },
+          select: { id: true, name: true, distance: true, price: true, groupSize: true },
           orderBy: CATEGORY_ORDER,
         },
       },

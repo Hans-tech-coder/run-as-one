@@ -14,6 +14,7 @@ import {
 } from '../registration-opening';
 import EventOptionsPanel from '../EventOptionsPanel';
 import { isVirtual } from '@/lib/event-format';
+import type { CategoryGroupFault } from '@/lib/category-group';
 import { blankCategory, type CategoryDraft } from '../category-draft';
 import type { BibMedalFault } from '@/lib/bib-medal';
 import { DEFAULT_EVENT_TYPE, type EventType } from '@/lib/event-type';
@@ -81,6 +82,7 @@ export default function NewEventForm({ defaultAdminFee }: { defaultAdminFee: num
 
   const [categories, setCategories] = useState<CategoryDraft[]>([blankCategory()]);
   const [bibMedalFault, setBibMedalFault] = useState<BibMedalFault | null>(null);
+  const [categoryGroupFault, setCategoryGroupFault] = useState<CategoryGroupFault | null>(null);
 
   // When this race starts taking sign-ups. Kept beside the form rather than in
   // it because it is two fields standing for one nullable column — see
@@ -188,6 +190,9 @@ export default function NewEventForm({ defaultAdminFee }: { defaultAdminFee: num
         else if (data.bibMedalFault) {
           setBibMedalFault(data.bibMedalFault);
           document.getElementById(`bibMedal-${data.bibMedalFault.index}-${data.bibMedalFault.field}`)?.focus();
+        } else if (data.categoryGroupFault) {
+          setCategoryGroupFault(data.categoryGroupFault);
+          document.getElementById(`category-${data.categoryGroupFault.index}-${data.categoryGroupFault.field}`)?.focus();
         } else setError(data.error || 'Failed to create event');
         setIsLoading(false);
         return;
@@ -258,10 +263,12 @@ export default function NewEventForm({ defaultAdminFee }: { defaultAdminFee: num
             onChange={next => {
               setCategories(next);
               setBibMedalFault(null);
+              setCategoryGroupFault(null);
             }}
             onError={setError}
             onBusyChange={posterBusy}
             bibMedalFault={bibMedalFault}
+            categoryGroupFault={categoryGroupFault}
           />
 
           <BankAccountsPanel

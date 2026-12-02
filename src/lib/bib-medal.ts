@@ -9,7 +9,9 @@ import { includesWearable } from '@/lib/shirt-size';
  * a race category, stored as a second Category row linked by `bibMedalOfId`.
  *
  * Only race events offer one. A fun-run package is already defined by its
- * inclusions, and a results-only race sells nothing.
+ * inclusions, and a results-only race sells nothing. A couple category offers
+ * none either (lib/category-group.ts): it has one price for both runners, and
+ * one partner without a shirt would split the pair across two options.
  *
  * The inclusions rule is the one that matters. `includesWearable` matches the
  * word, so "No shirt" would ask the runner a size, and an empty list asks one
@@ -142,6 +144,8 @@ type IncomingOption = {
 export function readBibMedalOptions(
   categories: IncomingOption[],
   offered: boolean,
+  /** Which rows are couple categories, by index; none of them offers one. */
+  couples: readonly boolean[] = [],
 ):
   | { ok: true; choices: (BibMedalValues | null | undefined)[] }
   | { ok: false; error: string; fault: BibMedalFault } {
@@ -151,7 +155,7 @@ export function readBibMedalOptions(
     const input = category.bibMedal;
     // Not offered wins over whatever the draft still holds: staff may have
     // switched the event to packages with the sub-form filled in.
-    if (!offered) {
+    if (!offered || couples[index]) {
       choices.push(null);
       continue;
     }

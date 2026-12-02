@@ -38,6 +38,8 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import PromoActionsMenu from './PromoActionsMenu';
+import PromoPriceList, { type PromoCategoryOption } from './PromoPriceList';
+import { groupSizeOf, isCouple } from '@/lib/category-group';
 import AdminCardList from '../AdminCardList';
 import AdminTablePager from '../AdminTablePager';
 import MobileSortMenu from '../MobileSortMenu';
@@ -55,8 +57,6 @@ import {
   PROMO_STATUS_LABELS,
   PROMO_STATUS_TONES,
   PromoCategoryPrice,
-  categoryPriceField,
-  categorySeatsField,
   describePromo,
   isExhausted,
   limitCountsRunners,
@@ -130,7 +130,7 @@ type EventOption = {
   id: string;
   title: string;
   date: string;
-  categories: { id: string; name: string; distance: string; price: number }[];
+  categories: PromoCategoryOption[];
 };
 
 /** One line of the table: a single code, or a whole batch of vouchers. */
@@ -566,7 +566,7 @@ export default function PromoCodesClient({
    * and a batch's size is a decision rather than a term to inherit.
    */
   const openDuplicate = (group: Group) => {
-    const source = formFrom(group);
+    const source = formFrom(group, events);
     // A copy of a promotion whose window has already closed would be created
     // expired — a promotion born dead, and one an organizer would have to
     // notice the badge on to find out about. The dates come out and the
@@ -601,7 +601,7 @@ export default function PromoCodesClient({
     // would take it away from everyone already holding the code. The
     // segmented control is hidden while editing for the same reason.
     setClaim(group.terms.automatic ? 'AUTOMATIC' : group.batchLabel ? 'VOUCHERS' : 'CODE');
-    setForm(formFrom(group));
+    setForm(formFrom(group, events));
     setFieldError(null);
     setShowModal(true);
   };
@@ -1729,6 +1729,9 @@ export default function PromoCodesClient({
                     {type === DISCOUNT_TYPES.PERCENTAGE
                       ? "Off each discounted runner's entry: their category price plus any shirt upcharge. Fees are never discounted."
                       : "Off each discounted runner's entry, never below ₱0 for that runner. Fees are never discounted."}
+                    {type === DISCOUNT_TYPES.FIXED && scopedCategories.some(isCouple)
+                      ? ' On a couple it comes off the couple price once, not once per runner.'
+                      : ''}
                   </p>
                 </div>
               )}
@@ -1794,163 +1797,19 @@ export default function PromoCodesClient({
                 </p>
               )}
 
-              {/* The price list.
-
-                  A row per option: its own price on the left and the box for
-                  the promotion's price on the right, so the pair reads the way
-                  a runner will meet it on the event page — struck through, then
-                  lower. Blank is a real answer and the commonest one, since an
-                  early bird on the 10K should not oblige anyone to invent a
-                  number for the 5K.
-
-                  Every box carries its own inline error, keyed by category the
-                  same way the route refuses it, because "that price is not
-                  lower" is a fact about one option and a message at the top of
-                  five identical inputs names none of them. */}
               {type === DISCOUNT_TYPES.CATEGORY_PRICE && (
-                <div className="form-group">
-                  <span className="form-label">Promotion Prices</span>
-
-                  {!form.eventId ? (
-                    /* Not an error — nothing has been submitted — but the panel
-                       cannot be drawn without a race, and naming the control
-                       that unblocks it beats an empty box. */
-                    <p className="m-0 text-xs text-secondary">
-                      Pick the event above first. Prices belong to its categories, so this kind of
-                      promotion is always for one race.
-                    </p>
-                  ) : scopedCategories.length === 0 ? (
-                    <p className="m-0 text-xs text-secondary">
-                      That event has no categories yet. Add them on the event first, then come back
-                      and price them.
-                    </p>
-                  ) : (
-                    <div className="flex flex-col gap-2">
-                      {scopedCategories.map(category => {
-                        const field = categoryPriceField(category.id);
-                        const seatField = categorySeatsField(category.id);
-                        const typed = form.categoryPrices[category.id] ?? '';
-                        return (
-                          <div
-                            key={category.id}
-                            className="rounded-panel border border-[var(--dash-border)] bg-[var(--dash-surface)] p-3"
-                          >
-                            {/* One stacked block per category below `sm`: the
-                                name on its own line, then the list price, then
-                                the two boxes side by side, each with a visible
-                                caption, since a phone cannot show the row the
-                                way the table-wide desktop line reads. */}
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:grid max-sm:grid-cols-2">
-                              <span className="min-w-[6rem] flex-1 flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:col-span-2 max-sm:min-w-0">
-                                <span className="text-sm font-bold uppercase tracking-wide text-primary">
-                                  {category.name}
-                                </span>
-                                {category.distance && (
-                                  <span className="shrink-0 rounded-chip bg-[var(--ink-10)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-secondary">
-                                    {category.distance}
-                                  </span>
-                                )}
-                              </span>
-                              {/* The number being discounted from, shown rather
-                                  than remembered: an organizer typing 900 has to
-                                  see it is coming off 1,200 without leaving the
-                                  modal. It strikes itself through once there is
-                                  a price to replace it, which is the same thing
-                                  the event page will do. */}
-                              <span className="shrink-0 text-sm tabular-nums text-secondary max-sm:col-span-2">
-                                <span className="dash-phone-only">List Price </span>
-                                <span className={typed.trim() ? 'line-through' : ''}>
-                                  &#8369;{formatPesos(category.price)}
-                                </span>
-                              </span>
-                              {/* `contents` on a desktop, so the box stays a
-                                  flex item of the row; a captioned column on a
-                                  phone. The caption is for the eye — the label
-                                  is still what a screen reader hears. */}
-                              <span className="contents max-sm:flex max-sm:flex-col max-sm:gap-1 max-sm:min-w-0">
-                                <span className="dash-phone-only text-xs text-secondary" aria-hidden="true">
-                                  Promotion Price
-                                </span>
-                                <label className="sr-only" htmlFor={`promo-price-${category.id}`}>
-                                  {`Promotion price for ${category.name}`}
-                                </label>
-                                <input
-                                  id={`promo-price-${category.id}`}
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  inputMode="decimal"
-                                  className="form-input w-32 shrink-0 max-sm:w-full"
-                                  placeholder="Keep price"
-                                  aria-invalid={errorFor(field) ? true : undefined}
-                                  value={typed}
-                                  onChange={e => setCategoryPrice(category.id, e.target.value)}
-                                />
-                              </span>
-                              {/* How many runners may take it. Beside the
-                                  price rather than in a section of its own,
-                                  because "₱900, fifty of them" is one decision
-                                  about one distance and splitting it across
-                                  the form would make an organizer set it
-                                  twice. Only shown while the promotion is
-                                  limited by uses; a date window has nothing to
-                                  count. */}
-                              {perCategoryLimits && (
-                                <>
-                                  <span className="contents max-sm:flex max-sm:flex-col max-sm:gap-1 max-sm:min-w-0">
-                                    <span className="dash-phone-only text-xs text-secondary" aria-hidden="true">
-                                      Runners at It
-                                    </span>
-                                    <label
-                                      className="sr-only"
-                                      htmlFor={`promo-seats-${category.id}`}
-                                    >
-                                      {`How many runners get the ${category.name} promotion price`}
-                                    </label>
-                                    <input
-                                      id={`promo-seats-${category.id}`}
-                                      type="number"
-                                      min="1"
-                                      step="1"
-                                      inputMode="numeric"
-                                      className="form-input w-28 shrink-0 max-sm:w-full"
-                                      placeholder="No limit"
-                                      aria-invalid={errorFor(seatField) ? true : undefined}
-                                      value={form.categoryLimits[category.id] ?? ''}
-                                      onChange={e => setCategoryLimit(category.id, e.target.value)}
-                                    />
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                            {/* The seats already taken, so an organizer
-                                editing a live promotion can see what raising
-                                or lowering the cap would mean. Silent until
-                                somebody has actually claimed one. */}
-                            {perCategoryLimits && (claimed.get(category.id) ?? 0) > 0 && (
-                              <p className="m-0 mt-1 text-xs text-secondary">
-                                {`${claimed.get(category.id)} runner${
-                                  claimed.get(category.id) === 1 ? ' has' : 's have'
-                                } already taken this price.`}
-                              </p>
-                            )}
-                            <FieldError id={`${field}-error`} message={errorFor(field)} />
-                            <FieldError id={`${seatField}-error`} message={errorFor(seatField)} />
-                          </div>
-                        );
-                      })}
-                      <p className="text-xs text-secondary">
-                        Leave a category blank to keep its own price.
-                        {claim === 'AUTOMATIC'
-                          ? ' Runners see the old price struck through and the new one beside it, both on the event page and while they register.'
-                          : ' Runners who enter the code pay the new price for that category.'}
-                        {perCategoryLimits
-                          ? ' The second box is how many runners may take that price — leave it blank for no limit. It counts runners, not orders, so a group of three takes three.'
-                          : ''}
-                      </p>
-                    </div>
-                  )}
-                </div>
+                <PromoPriceList
+                  hasEvent={Boolean(form.eventId)}
+                  categories={scopedCategories}
+                  prices={form.categoryPrices}
+                  limits={form.categoryLimits}
+                  claimed={claimed}
+                  showLimits={perCategoryLimits}
+                  automatic={claim === 'AUTOMATIC'}
+                  errorFor={errorFor}
+                  onPrice={setCategoryPrice}
+                  onLimit={setCategoryLimit}
+                />
               )}
 
               {type === DISCOUNT_TYPES.BUY_X_GET_Y && (
@@ -2101,6 +1960,9 @@ export default function PromoCodesClient({
                     {type === DISCOUNT_TYPES.FREE_ENTRY
                       ? 'How many free entries this code gives in total, one runner per order. Leave blank for no limit.'
                       : 'How many runners can get this discount in total. A group of 5 uses 5. Leave blank for no limit.'}
+                    {type !== DISCOUNT_TYPES.FREE_ENTRY && scopedCategories.some(isCouple)
+                      ? ' A couple uses 2, so a code with 1 left cannot be used by one.'
+                      : ''}
                     {editing && editing.used > 0
                       ? ` ${editing.used} runner${editing.used === 1 ? ' has' : 's have'} already got it, so the limit cannot go below that.`
                       : ''}
@@ -2364,8 +2226,13 @@ function remaining(promo: PromoRow): number | null {
  * the organizer typed. Getting this backwards would show a ₱200 discount as
  * ₱20,000 and invite them to "correct" it.
  */
-function formFrom(group: Group): typeof BLANK_FORM {
+function formFrom(group: Group, events: EventOption[]): typeof BLANK_FORM {
   const promo = group.terms;
+  // A couple's price is stored per runner and typed for both
+  // (lib/category-group.ts).
+  const groupSizes = new Map(
+    events.flatMap(event => event.categories.map(category => [category.id, groupSizeOf(category)] as const)),
+  );
   return {
     ...BLANK_FORM,
     // A batch has no single code to show; its name is the batch label.
@@ -2377,7 +2244,10 @@ function formFrom(group: Group): typeof BLANK_FORM {
     // Centavos back to the pesos the organizer typed. Getting this backwards
     // would show a 900 peso price as 90,000 and invite them to "correct" it.
     categoryPrices: Object.fromEntries(
-      promo.categoryPrices.map(entry => [entry.categoryId, String(entry.price / 100)]),
+      promo.categoryPrices.map(entry => [
+        entry.categoryId,
+        String((entry.price * (groupSizes.get(entry.categoryId) ?? 1)) / 100),
+      ]),
     ),
     categoryLimits: Object.fromEntries(
       promo.categoryPrices

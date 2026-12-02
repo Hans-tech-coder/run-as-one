@@ -307,8 +307,13 @@ export function storedShirtSize(
 
 /** A category priced for sale. */
 export interface PricedCategory extends SizableCategory {
-  /** Centavos. */
+  /** Centavos, per runner (lib/category-group.ts). */
   price: number;
+  /**
+   * 1 for solo, 2 for a couple. Required so a query that forgets to select it
+   * fails to compile instead of pricing a couple's promotion as solo.
+   */
+  groupSize: number;
 }
 
 /**
@@ -379,6 +384,7 @@ export function runnerCategories(
     return {
       categoryId: p.categoryId,
       listPrice: category ? category.price : 0,
+      groupSize: category ? category.groupSize : 1,
     };
   });
 }

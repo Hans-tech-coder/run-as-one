@@ -42,7 +42,7 @@ const sum = (items: { amount: number }[]) => items.reduce((total, item) => total
 
 const UPCHARGE = 10_000;
 const ADMIN_FEE = 4_000;
-const FIVE_K = { id: 'cat-5k', name: '5K', price: 79_900, inclusions: ['Event Shirt', 'Medal'] };
+const FIVE_K = { id: 'cat-5k', name: '5K', price: 79_900, groupSize: 1, inclusions: ['Event Shirt', 'Medal'] };
 const categories = [FIVE_K];
 const participants = [
   { categoryId: FIVE_K.id, singletSize: '4XL' },

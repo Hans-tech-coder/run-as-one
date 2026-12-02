@@ -1,3 +1,4 @@
+import { groupSizeOf, unitPrice } from '@/lib/category-group';
 import { toPesos } from '@/lib/money';
 import { eventInstantParts } from '@/lib/event-schedule';
 import { formatInclusions } from '@/lib/inclusions';
@@ -110,6 +111,8 @@ type EventResponse = {
     name: string;
     distance: string;
     price: number;
+    groupSize?: Maybe<number>;
+    groupLocked?: boolean;
     imageUrl?: Maybe<string>;
     inclusions?: Maybe<string[]>;
     slotLimit?: Maybe<number>;
@@ -218,7 +221,10 @@ export function editStateFromEvent(data: EventResponse): {
             id: c.id,
             name: c.name,
             distance: c.distance,
-            price: toPesos(c.price),
+            // A couple's is edited as the couple price, stored per runner.
+            price: toPesos(unitPrice(c)),
+            groupSize: groupSizeOf(c),
+            groupLocked: c.groupLocked === true,
             imageUrl: c.imageUrl || '',
             // Stored as an array, edited as lines — the same conversion the
             // money fields get, in the other direction.

@@ -9,6 +9,9 @@ import { EVENT_TYPES, type EventType } from '@/lib/event-type';
 import { upperCaseAsTyped } from '@/lib/text-case';
 import { offersBibMedal, type BibMedalFault } from '@/lib/bib-medal';
 import BibMedalFields from './BibMedalFields';
+import CategoryGroupField from './CategoryGroupField';
+import FieldError from '@/components/ui/FieldError';
+import { isCouple, type CategoryGroupFault } from '@/lib/category-group';
 
 /**
  * What an event sells, and the rows that make it up.
@@ -28,6 +31,10 @@ import BibMedalFields from './BibMedalFields';
  * Each row also carries its own slot limit. It belongs to the option rather
  * than the event because filling the 10K is not the same as closing the race —
  * see src/lib/registration-gate.ts, which owns the counting.
+ *
+ * Each row is also solo or couple (CategoryGroupField). A couple's price and
+ * slots say what they count on their own labels, because the price is for both
+ * runners while the slots stay runner slots (lib/category-group.ts).
  *
  * A results-only event (`resultsOnly`) sells nothing, so it is always
  * distances and each row is only a name and a distance: the type picker, the
@@ -83,6 +90,7 @@ export default function EventOptionsPanel({
   onBusyChange,
   resultsOnly = false,
   bibMedalFault = null,
+  categoryGroupFault = null,
 }: {
   eventType: EventType;
   onEventTypeChange: (next: EventType) => void;
@@ -98,6 +106,8 @@ export default function EventOptionsPanel({
   resultsOnly?: boolean;
   /** The save's refusal of one Bib + Medal field, shown under that field. */
   bibMedalFault?: BibMedalFault | null;
+  /** The save's refusal of one row's solo-or-couple choice, price or slots. */
+  categoryGroupFault?: CategoryGroupFault | null;
 }) {
   const words = wording(eventType);
   const locked = Boolean(lockedReason);
@@ -111,6 +121,11 @@ export default function EventOptionsPanel({
     next[index] = { ...next[index], [field]: value };
     onChange(next);
   };
+
+  const groupFault = (index: number, field: CategoryGroupFault['field']) =>
+    categoryGroupFault?.index === index && categoryGroupFault.field === field
+      ? categoryGroupFault.message
+      : undefined;
 
   const remove = (index: number) => {
     // An event with nothing to sell has no registration, so the last row stays.
@@ -239,9 +254,22 @@ export default function EventOptionsPanel({
 
                 {!resultsOnly && (
                   <>
+                    <CategoryGroupField
+                      index={idx}
+                      value={row.groupSize}
+                      locked={row.groupLocked === true}
+                      rowLabel={words.rowLabel.toLowerCase()}
+                      error={groupFault(idx, 'groupSize')}
+                      onChange={groupSize => update(idx, 'groupSize', groupSize)}
+                    />
+
                     <div className="form-group">
-                      <label className="form-label">Price (₱)</label>
+                      <label className="form-label" htmlFor={`category-${idx}-price`}>
+                        {isCouple(row) ? 'Couple Price (₱)' : 'Price (₱)'}
+                        {isCouple(row) && <span className="text-xs opacity-70"> - for both runners</span>}
+                      </label>
                       <input
+                        id={`category-${idx}-price`}
                         type="number"
                         inputMode="decimal"
                         value={row.price}
@@ -249,7 +277,10 @@ export default function EventOptionsPanel({
                         className="form-input"
                         required
                         min={0}
+                        aria-invalid={Boolean(groupFault(idx, 'price'))}
+                        aria-describedby={groupFault(idx, 'price') ? `category-${idx}-price-error` : undefined}
                       />
+                      <FieldError id={`category-${idx}-price-error`} message={groupFault(idx, 'price')} />
                     </div>
 
                     {/* The cap is per option, not per event: 500 singlets in the
@@ -257,11 +288,14 @@ export default function EventOptionsPanel({
                         5K stays open. Blank rather than 0 for "no limit" — 0 would
                         read as an option nobody can enter. */}
                     <div className="form-group">
-                      <label className="form-label">
-                        Slot Limit{' '}
-                        <span className="text-xs opacity-70">- leave blank for no limit</span>
+                      <label className="form-label" htmlFor={`category-${idx}-slotLimit`}>
+                        {isCouple(row) ? 'Runner Slots' : 'Slot Limit'}{' '}
+                        <span className="text-xs opacity-70">
+                          {isCouple(row) ? '- 2 per couple' : '- leave blank for no limit'}
+                        </span>
                       </label>
                       <input
+                        id={`category-${idx}-slotLimit`}
                         type="number"
                         inputMode="numeric"
                         value={row.slotLimit ?? ''}
@@ -273,10 +307,16 @@ export default function EventOptionsPanel({
                           )
                         }
                         className="form-input"
-                        min={1}
+                        min={isCouple(row) ? 2 : 1}
+                        // No `step`: the browser would refuse an odd number with
+                        // its own bubble, and the save says it under the field.
                         placeholder="e.g. 500"
+                        aria-invalid={Boolean(groupFault(idx, 'slotLimit'))}
+                        aria-describedby={groupFault(idx, 'slotLimit') ? `category-${idx}-slotLimit-error` : undefined}
                       />
+                      <FieldError id={`category-${idx}-slotLimit-error`} message={groupFault(idx, 'slotLimit')} />
                       <p className="text-xs opacity-70 mt-1">
+                        {isCouple(row) && 'Leave blank for no limit. '}
                         {typeof row.slotsTaken === 'number' && row.slotsTaken > 0
                           ? `${row.slotsTaken} runner${row.slotsTaken === 1 ? ' is' : 's are'} already in this ${words.rowLabel.toLowerCase()}. Paid and pending registrations both hold a slot.`
                           : 'Paid and pending registrations both hold a slot — a bank transfer takes its place the moment it is submitted, not when you verify it.'}
@@ -297,7 +337,7 @@ export default function EventOptionsPanel({
                       alt={`${row.name || words.rowLabel} Preview`}
                     />
 
-                    {offersBibMedal(eventType, resultsOnly) && (
+                    {offersBibMedal(eventType, resultsOnly) && !isCouple(row) && (
                       <BibMedalFields
                         row={row}
                         index={idx}

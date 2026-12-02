@@ -29,6 +29,12 @@ import { cleanHighlights } from '@/lib/event-highlights';
 import { findProvince, inferProvince } from '@/lib/ph-address';
 import { readPhotoAlbums } from '@/lib/photo-albums';
 import { offersBibMedal, readBibMedalOptions } from '@/lib/bib-medal';
+import {
+  groupSizeLockedError,
+  isCouple,
+  readCategoryGroups,
+  type CategoryGroupFault,
+} from '@/lib/category-group';
 import { syncBibMedalOption } from '../bib-medal-save';
 
 /**
@@ -86,6 +92,12 @@ const EVENT_FIELDS = [
 /** Thrown inside the edit transaction when a category it removes is still in use. */
 class CategoryInUseError extends Error {}
 class PromoOnlyScopeError extends Error {}
+/** Thrown inside the edit transaction when a category in use would change between solo and couple. */
+class GroupSizeLockedError extends Error {
+  constructor(readonly fault: CategoryGroupFault) {
+    super(fault.message);
+  }
+}
 
 /** A set of rows as one comparable string, so an edit can say whether it moved. */
 function listKey(rows: Record<string, unknown>[], fields: string[]) {
@@ -280,8 +292,24 @@ export async function updateEvent(request: Request, { params }: { params: Promis
       );
     }
 
+    // Solo or couple, and the price one runner of it pays (lib/category-group.ts).
+    const storedGroups = new Map(current.categories.map((c) => [c.id, c.groupSize]));
+    const grouped = readCategoryGroups(
+      categories.map((cat: { slotLimit?: unknown }) => ({ ...cat, slotLimit: resultsOnly ? null : asSlotLimit(cat.slotLimit) })),
+      { resultsOnly, stored: storedGroups },
+    );
+    if (!grouped.ok) {
+      return NextResponse.json({ error: grouped.error, categoryGroupFault: grouped.fault }, { status: 400 });
+    }
+    const couples = grouped.groups.map(isCouple);
+    const regrouped: { id: string; name: string; index: number }[] = categories.flatMap((cat: { id?: string; name?: unknown }, index: number) =>
+      cat.id && storedGroups.get(cat.id) !== grouped.groups[index].groupSize
+        ? [{ id: cat.id, name: String(cat.name), index }]
+        : [],
+    );
+
     const bibMedalOffered = offersBibMedal(asEventType(eventType), resultsOnly);
-    const bibMedal = readBibMedalOptions(categories, bibMedalOffered);
+    const bibMedal = readBibMedalOptions(categories, bibMedalOffered, couples);
     if (!bibMedal.ok) {
       return NextResponse.json({ error: bibMedal.error, bibMedalFault: bibMedal.fault }, { status: 400 });
     }
@@ -314,6 +342,25 @@ export async function updateEvent(request: Request, { params }: { params: Promis
       if (formatChanges) {
         await prisma.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${id} FOR UPDATE`;
         if ((await prisma.registration.count({ where: { eventId: id } })) > 0) return null;
+      }
+
+      // Solo or couple is fixed once anyone is in the category: a runner who
+      // paid solo did not enter half of a couple. Any runner row counts, a
+      // cancelled or removed one too, and so does a promotion price, which is
+      // stored per runner. The same event lock as the format above: an order
+      // in flight lands first and is counted, and one that starts after
+      // re-reads the size under its own lock (`reserveSlots`).
+      if (regrouped.length > 0) {
+        await prisma.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${id} FOR UPDATE`;
+        for (const { id: categoryId, name, index } of regrouped) {
+          const { _count } = await prisma.category.findUniqueOrThrow({
+            where: { id: categoryId },
+            select: { _count: { select: { runners: true, promoPrices: true } } },
+          });
+          if (_count.runners + _count.promoPrices > 0) {
+            throw new GroupSizeLockedError({ index, field: 'groupSize', message: groupSizeLockedError(name) });
+          }
+        }
       }
 
       // The form never lists a Bib + Medal row, so only parents are judged
@@ -462,8 +509,9 @@ export async function updateEvent(request: Request, { params }: { params: Promis
               // A fun-run package has neither of these: no distance to run, and
               // a poster only if the organizer uploaded one.
               distance: cat.distance || '',
+              // The price is per runner: a couple's is half of the one typed.
               // Nothing is sold on a results-only race: no price, no cap.
-              price: resultsOnly ? 0 : toCentavos(cat.price),
+              ...grouped.groups[index],
               imageUrl: cat.imageUrl || null,
               // The form posts the textarea as typed; the list is what gets
               // stored, so blank lines and pasted bullets never reach the DB.
@@ -473,7 +521,7 @@ export async function updateEvent(request: Request, { params }: { params: Promis
               // that is how an organizer closes an option early, and the
               // runners already in it keep their places.
               slotLimit: resultsOnly ? null : asSlotLimit(cat.slotLimit),
-              ...(cat.closed !== undefined ? { closed: bibMedalOffered && cat.closed === true } : {}),
+              ...(cat.closed !== undefined ? { closed: bibMedalOffered && !couples[index] && cat.closed === true } : {}),
             }
           });
         } else {
@@ -481,12 +529,12 @@ export async function updateEvent(request: Request, { params }: { params: Promis
             data: {
               name: upperCaseForStorage(cat.name),
               distance: cat.distance || '',
-              price: resultsOnly ? 0 : toCentavos(cat.price),
+              ...grouped.groups[index],
               imageUrl: cat.imageUrl || null,
               inclusions: asInclusions(cat.inclusions),
               slotLimit: resultsOnly ? null : asSlotLimit(cat.slotLimit),
               sortOrder: nextSortOrder++,
-              closed: bibMedalOffered && cat.closed === true,
+              closed: bibMedalOffered && !couples[index] && cat.closed === true,
               eventId: id,
             }
           });
@@ -506,7 +554,7 @@ export async function updateEvent(request: Request, { params }: { params: Promis
       // as wholes and recorded as "changed" — the summary says which, and the
       // edit screen itself is where their contents are read.
       const changes = changedFields(current, ev, EVENT_FIELDS);
-      const categoryFields = ['id', 'name', 'distance', 'price', 'imageUrl', 'inclusions', 'slotLimit', 'bibMedalOfId', 'closed', 'opensAt'];
+      const categoryFields = ['id', 'name', 'distance', 'price', 'groupSize', 'imageUrl', 'inclusions', 'slotLimit', 'bibMedalOfId', 'closed', 'opensAt'];
       if (saved && listKey(current.categories, categoryFields) !== listKey(saved.categories, categoryFields)) {
         changes.categories = CHANGED;
       }
@@ -539,6 +587,9 @@ export async function updateEvent(request: Request, { params }: { params: Promis
   } catch (error: any) {
     if (error instanceof PromoOnlyScopeError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    if (error instanceof GroupSizeLockedError) {
+      return NextResponse.json({ error: error.message, categoryGroupFault: error.fault }, { status: 409 });
     }
     if (error instanceof CategoryInUseError) {
       return NextResponse.json({ error: 'Cannot remove a category that already has registered runners or results.' }, { status: 400 });
