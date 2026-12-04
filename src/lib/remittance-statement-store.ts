@@ -229,6 +229,24 @@ export async function buildLiveStatementSnapshot({
   });
 }
 
+/**
+ * A **pre-remittance breakdown** for `/admin/remittances/[eventId]/statement/current`:
+ * the statement on current figures with no payout attached (`thisPayout` 0),
+ * for an organizer who asks for the numbers before the money. Never stored,
+ * never numbered as a payout; the balance after it is the balance due now.
+ * Same 404 reading as `eventSettlement` for a missing or forbidden event.
+ */
+export async function readCurrentBreakdown(actor: Actor, eventId: string): Promise<RemittanceStatementV1 | null> {
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, organizerId: actor.orgId },
+    select: { id: true, organizerId: true },
+  });
+  if (!event || !can(actor, 'remittance:manage', { organizerId: event.organizerId, eventId: event.id })) {
+    return null;
+  }
+  return buildLiveStatementSnapshot({ eventId: event.id, thisPayout: 0 });
+}
+
 export type StatementRemittanceMeta = {
   id: string;
   amount: number;

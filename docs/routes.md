@@ -1438,6 +1438,20 @@ stay viewable stamped **VOIDED** with date and reason and switch the header
 action to *Print Voided Copy* (R2); pre-snapshot payouts render live figures
 with a **Current Statement** notice and are not stored (R3); `RETURN` rows
 answer *Statement Not Found* (R1).
+The sheet itself is `statement/StatementSheet.tsx`, shared with the
+breakdown below; `PrintableStatement.tsx` and `statement-sheet.css` sit
+beside it in `statement/`.
+**`/admin/remittances/[eventId]/statement/current`** (`remittance:manage`):
+the **pre-remittance breakdown**, opened by **Generate Breakdown** on the
+race's settlement status row (beside the balance badge), for an organizer who asks for the numbers before
+asking for the money. The same sheet on current figures with no payout
+attached (`readCurrentBreakdown`, `thisPayout` 0): no *Payout Details*, no
+*This Payout* line, no statement ref, a pill and summary worded by the
+balance alone (*Balance Due to Organizer* / *Fully Settled* / *Overpaid*),
+any payouts so far itemized under *Less Payouts So Far (Net of Returns)*, and
+a notice that it is not a payout record or proof of payment. Built on every
+visit and never stored; PDFs are named `{Event} — Remittance Breakdown
+(Pre-Remittance)`.
 
 ### API (`src/app/api/**/route.ts`)
 | Route | Methods | Notes |

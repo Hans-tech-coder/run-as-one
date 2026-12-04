@@ -1,7 +1,8 @@
 import React from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { HandCoins, Landmark, Scale, Wallet } from 'lucide-react';
+import Link from 'next/link';
+import { FileText, HandCoins, Landmark, Scale, Wallet } from 'lucide-react';
 import { can, requireTeamActor } from '@/lib/actor';
 import { SITE_NAME } from '@/lib/site-contact';
 import { eventSettlement } from '@/lib/settlement-store';
@@ -58,7 +59,10 @@ export default async function Page({ params }: { params: Promise<{ eventId: stri
 
   return (
     <>
-      <DashboardHeader title={event.title} crumbs={[{ label: 'Remittances', href: '/admin/remittances' }]} />
+      <DashboardHeader
+        title={event.title}
+        crumbs={[{ label: 'Remittances', href: '/admin/remittances' }]}
+      />
 
       <div className="admin-content">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6 text-sm text-secondary">
@@ -68,6 +72,10 @@ export default async function Page({ params }: { params: Promise<{ eventId: stri
           <span className="[overflow-wrap:anywhere]">
             {event.clientName ? `For ${event.clientName}` : 'No client linked yet'}
           </span>
+          {/* A breakdown on current figures, for an organizer who asks before any payout. */}
+          <Link href={`/admin/remittances/${event.id}/statement/current`} className="btn-light ml-auto">
+            <FileText size={16} aria-hidden="true" /> Generate Breakdown
+          </Link>
         </div>
 
         <div className="metrics-grid">
