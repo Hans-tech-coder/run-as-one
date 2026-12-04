@@ -140,6 +140,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       // links, then switches, before the registrations (LOGISTICS_CHANGE_PLAN.md).
       await prisma.logisticsChangeOrder.deleteMany({ where: { change: { eventId: id } } });
       await prisma.logisticsChange.deleteMany({ where: { eventId: id } });
+      // A kit release points at a runner (QR_KIT_CLAIM_PLAN.md).
+      await prisma.kitClaim.deleteMany({ where: { eventId: id } });
       const runners = await prisma.runner.deleteMany({ where: { registration: { eventId: id } } });
       const registrations = await prisma.registration.deleteMany({ where: { eventId: id } });
       const results = await prisma.raceResult.deleteMany({ where: { eventId: id } });

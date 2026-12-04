@@ -120,6 +120,8 @@ interface RegistrantsTableProps {
   initialPaidTo?: string;
   /** *Add Registration*'s page, for `registration:create` holders only. */
   addRegistrationHref?: string;
+  /** The kit-claim desk, for `kit:claim` holders only (in *More*). */
+  kitClaimHref?: string;
   /** Approved running clubs, for Edit Runner's community field. */
   communities: readonly string[];
 }
@@ -137,6 +139,7 @@ export default function RegistrantsTable({
   permissions,
   switching,
   addRegistrationHref,
+  kitClaimHref,
   communities,
 }: RegistrantsTableProps) {
   const [runners, setRunners] = useState(initialRunners);
@@ -351,6 +354,7 @@ export default function RegistrantsTable({
         onBulkDelete={bulkDelete.open}
         onExport={handleExportCSV}
         addRegistrationHref={addRegistrationHref}
+        kitClaimHref={kitClaimHref}
       />
 
       {/* From `lg` up; the cards below take its place under it. */}

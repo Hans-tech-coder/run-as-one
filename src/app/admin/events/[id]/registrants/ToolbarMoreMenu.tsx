@@ -6,7 +6,8 @@ import { MoreVertical } from 'lucide-react';
 /**
  * The registrants toolbar's *More* chip: the occasional actions (Export to
  * CSV today), kept off the line above the table so it stays short as the
- * screen gains features (the owner, 2026-11-25). The everyday action, Add
+ * screen gains features (the owner, 2026-11-25), and the kit-claim desk
+ * (the owner, 2026-12-04). The everyday action, Add
  * Registration, stays a button of its own beside it.
  *
  * Icon plus label, never a bare `⋮` (standing rule §8.6). The vertical

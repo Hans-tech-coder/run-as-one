@@ -3,6 +3,7 @@
 import React from 'react';
 import { CalendarDays, MapPin, Package, Trophy, Truck, Users } from 'lucide-react';
 import type { TrackView } from '@/lib/track';
+import { formatKitCode, kitQrPath } from '@/lib/kit-code';
 import TrackStatusCard from './TrackStatusCard';
 import TrackRunnerCard from './TrackRunnerCard';
 import TrackHelpCard, { type TrackHelp } from './TrackHelpCard';
@@ -14,7 +15,9 @@ import TrackHelpCard, { type TrackHelp } from './TrackHelpCard';
  * link on /track/<token>, so the two cannot drift.
  *
  * Kit status (claimed, shipped) is out of scope (§1): the kit section says only
- * what the app already knows — where and when to pick up, or where it ships.
+ * what the app already knows — where and when to pick up, or where it ships —
+ * plus, on a paid pick-up order, the QR staff scan at kit claim
+ * (QR_KIT_CLAIM_PLAN.md D13).
  */
 
 /** D7: shown as text; a prefilled letter is a later nice-to-have. */
@@ -111,6 +114,24 @@ export default function TrackResult({
               </dl>
             ) : (
               <p className="m-0 mt-1 text-sm leading-relaxed text-secondary">{logistics.fallback}</p>
+            )}
+            {view.kitCode && (
+              <figure className="m-0 mt-4 flex flex-col items-center gap-2 rounded-panel border border-site-line bg-site-card px-4 py-4 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a generated PNG from our own route; nothing for the image optimizer to do */}
+                <img
+                  src={kitQrPath(view.kitCode)}
+                  alt={`Kit claim QR, code ${formatKitCode(view.kitCode)}`}
+                  width={240}
+                  height={240}
+                  className="h-auto w-full max-w-60 rounded bg-white p-2"
+                />
+                <figcaption className="text-sm text-secondary">
+                  Show this QR at kit claim.
+                  <span className="mt-1 block font-mono text-base font-bold tracking-[0.08em] text-site-ink">
+                    {formatKitCode(view.kitCode)}
+                  </span>
+                </figcaption>
+              </figure>
             )}
             <p className="m-0 mt-4 rounded-panel border border-site-line bg-site-card px-4 py-3 text-xs leading-relaxed text-secondary">
               <span className="font-bold text-site-ink">Can’t claim it yourself? </span>

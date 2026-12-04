@@ -14,7 +14,8 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { Search, Download, X, Trash2, MailWarning, Hourglass, UserPlus } from 'lucide-react';
+import { Search, Download, X, Trash2, MailWarning, Hourglass, UserPlus, ScanLine } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import type { Table } from '@tanstack/react-table';
 import MobileSortMenu from '../../../MobileSortMenu';
 import ColumnsViewMenu from './ColumnsViewMenu';
@@ -98,6 +99,7 @@ export default function RegistrantsToolbar({
   onBulkDelete,
   onExport,
   addRegistrationHref,
+  kitClaimHref,
 }: {
   table: Table<RegistrantRow>;
   runners: RegistrantRow[];
@@ -113,7 +115,13 @@ export default function RegistrantsToolbar({
    * for anyone without `registration:create`, who is not shown it.
    */
   addRegistrationHref?: string;
+  /**
+   * The kit-claim desk (QR_KIT_CLAIM_PLAN.md), for `kit:claim` holders only.
+   * In *More* beside the export, not a header button (the owner, 2026-12-04).
+   */
+  kitClaimHref?: string;
 }) {
+  const router = useRouter();
   const {
     showOnlyUnsentEmail, setShowOnlyUnsentEmail,
     showOnlyNeedsValidation, setShowOnlyNeedsValidation,
@@ -361,6 +369,15 @@ export default function RegistrantsToolbar({
                 : 'Every runner the search and filters show.',
               onSelect: onExport,
             },
+            ...(kitClaimHref
+              ? [{
+                  id: 'kit-claim',
+                  label: 'Kit Claim Desk',
+                  icon: <ScanLine size={16} aria-hidden="true" />,
+                  note: 'Scan runners’ QR codes and release their kits.',
+                  onSelect: () => router.push(kitClaimHref),
+                }]
+              : []),
           ]}
         />
         {/* Last, and the one filled button: the row's main action. Beside

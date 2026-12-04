@@ -151,6 +151,12 @@ export type TrackView = {
     /** The contact's first name, when the person looking is not the one who registered. */
     registeredBy: string | null;
   };
+  /**
+   * The kit-claim QR's code (QR_KIT_CLAIM_PLAN.md D13): only on a paid order
+   * picked up on site, before race day is over, and only to someone who sees
+   * the whole order, since it releases every kit on it.
+   */
+  kitCode: string | null;
   logistics:
     | { method: 'pickup'; label: string; location: string | null; schedule: string | null; fallback: string }
     | { method: 'delivery'; area: string; shipsTo: string; perRunner: boolean };
@@ -167,6 +173,7 @@ async function readOrder(registrationId: string) {
     select: {
       id: true,
       orderRef: true,
+      kitCode: true,
       status: true,
       paymentMethod: true,
       createdAt: true,
@@ -333,6 +340,13 @@ export async function readTrackView(scope: TrackScope, requestUrl: string, now: 
       resultsComing: finished && !results.any && awaitingResults(event),
     },
     status: { ...status, registeredBy },
+    kitCode:
+      order.status === 'PAID' &&
+      order.logisticsMethod === LOGISTICS_METHODS.PICKUP &&
+      scope.runnerNos === null &&
+      !finished
+        ? order.kitCode
+        : null,
     logistics: logisticsOf(order),
     pending,
     runners: shown.map(runner => ({

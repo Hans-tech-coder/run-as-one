@@ -81,6 +81,8 @@ export type KitSplit = {
   delivery: { label: string; count: number }[];
   /** Where and when pickup happens, as the runners were told, or that nobody has said. */
   pickupWhere: string;
+  /** Kits already released at the kit-claim desk (QR_KIT_CLAIM_PLAN.md). */
+  released: number;
 };
 
 /** Registrants whose order was placed in one bar's span: a day, or a week from `day`. */
@@ -119,7 +121,7 @@ export async function viewerRaceReport(actor: Actor, eventId: string): Promise<V
   const [event] = await viewerEventSummaries(actor, eventId);
   if (!event) return null;
 
-  const [sizeGroups, orders, logistics, inclusions, addOnGroups, itemsOnSale] = await Promise.all([
+  const [sizeGroups, orders, logistics, inclusions, addOnGroups, itemsOnSale, released] = await Promise.all([
     prisma.runner.groupBy({
       by: ['categoryId', 'singletSize'],
       where: { deletedAt: null, category: { eventId }, registration: registrantOrders() },
@@ -154,13 +156,16 @@ export async function viewerRaceReport(actor: Actor, eventId: string): Promise<V
       _sum: { quantity: true },
     }),
     prisma.eventAddOn.count({ where: { eventId } }),
+    prisma.runner.count({
+      where: { deletedAt: null, kitClaimedAt: { not: null }, registration: { eventId, status: 'PAID', deletedAt: null } },
+    }),
   ]);
   const addOns = tallyAddOns(addOnGroups.map(group => ({ name: group.name, option: group.option, pieces: group._sum.quantity ?? 0 })));
 
   return {
     event,
     garments: garmentTable(sizeTable(sizeGroups), event.categories, new Map(inclusions.map(c => [c.id, c.inclusions]))),
-    kits: kitSplit(orders, logistics),
+    kits: { ...kitSplit(orders, logistics), released },
     trend: registrationTrend(orders, event.date),
     addOns: addOns.length > 0 || itemsOnSale > 0 ? addOns : null,
   };
@@ -274,7 +279,7 @@ function kitSplit(
     logisticsDeliveryFeeInside: number;
     logisticsDeliveryFeeOutside: number;
   },
-): KitSplit {
+): Omit<KitSplit, 'released'> {
   let pickup = 0;
   const delivery = new Map<string, number>();
   for (const order of orders) {

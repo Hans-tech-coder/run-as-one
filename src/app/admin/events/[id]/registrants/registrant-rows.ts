@@ -177,6 +177,12 @@ export function buildRegistrantRows({
         guardianConsentAtLabel: runner.guardianConsentAt
           ? formatEventInstant(runner.guardianConsentAt)
           : null,
+        // Kit claim (QR_KIT_CLAIM_PLAN.md): when the kit went out and who
+        // released it, worded here in Manila time like the consent stamp.
+        kitClaimedAt: runner.kitClaimedAt ? runner.kitClaimedAt.toISOString() : null,
+        kitClaimedLabel: runner.kitClaimedAt
+          ? `${formatEventInstant(runner.kitClaimedAt)}${runner.kitClaimedBy ? ` · ${runner.kitClaimedBy}` : ''}`
+          : null,
         category: runner.category.name,
         distance: runner.category.distance,
         // Its id too, so the Change category modal can mark the current option.

@@ -90,6 +90,8 @@ export default function RegistrantCards({
           ...(row.original.addOnsText ? [{ label: 'Add-Ons', value: row.original.addOnsText }] : []),
           { label: 'Province', value: row.original.addressProvince || '—' },
           { label: 'Logistics', value: <LogisticsWithSwitch runner={row.original} /> },
+          // Only once this runner's kit is out (QR_KIT_CLAIM_PLAN.md).
+          ...(row.original.kitClaimedLabel ? [{ label: 'Kit Released', value: row.original.kitClaimedLabel }] : []),
           { label: 'Payment', value: row.original.paymentMethod },
         ]}
         actions={row => <RegistrantRowActions runner={row.original} layout="card" {...rowActions} />}

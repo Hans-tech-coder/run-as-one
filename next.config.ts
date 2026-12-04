@@ -110,6 +110,12 @@ const nextConfig: NextConfig = {
     return [
       { source: "/track", headers: track },
       { source: "/track/:token", headers: track },
+      // The kit-claim desk's worker (QR_KIT_CLAIM_PLAN.md D12): always
+      // re-checked, so a fixed worker reaches the phones on their next visit.
+      {
+        source: "/kit-claim-sw.js",
+        headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
+      },
     ];
   },
 };

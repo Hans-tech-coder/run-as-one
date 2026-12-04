@@ -86,6 +86,7 @@
   the race the remittance belongs to, answering a missing and a refused id
   alike. Remittances are append-only in practice — no route edits or deletes
   one — and every record, void and receipt opening is in the trail.
+- **Kit claim is `kit:claim`** (`OWNER`, `ADMIN`, `EVENT_MANAGER`, `VALIDATOR`, `ENCODER`; never a viewer or client) on the race, checked by `kitClaimEvent` in the page and all three routes, answering a refused and a missing race alike. **The QR holds a random kit code, not a signed token** (`QR_KIT_CLAIM_PLAN.md` D2): verifying a signature offline would put the server secret on staff phones. The code is 48 random bits, unique per order, shown only on a paid pick-up order's confirmation email and on the Track page to someone who sees the whole order (it releases every kit on it); staff still look at the names on screen. **The phone roster is minimal** (D9: kit code, order ref, contact name, runner name, category, size, a consent flag; no email, phone, address or birthdate), kept in IndexedDB and removable from the desk; the service worker caches only the page shell and `/_next/static`, never an API answer. `api/kit-qr/[code]` is public but draws only kit-code-shaped input and reads no data.
 - **Run As One's own screens are a permission, not a role.** Clients,
   Communities, Feedback and the Overview's fee tile ask `platform:manage`
   (`OWNER`, `ADMIN`); their pages answer anyone else with the admin's 404 and

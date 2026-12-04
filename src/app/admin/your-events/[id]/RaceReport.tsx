@@ -405,6 +405,9 @@ function KitSection({ kits }: { kits: KitSplit }) {
         <span className="race-kit-main">
           <span className="race-kit-label">Pickup</span>
           <span className="race-kit-meta">{kits.pickupWhere}</span>
+          {kits.released > 0 && (
+            <span className="race-kit-meta">{kits.released.toLocaleString('en-US')} released at kit claim</span>
+          )}
         </span>
         <span className="race-kit-count">{kits.pickup.toLocaleString('en-US')}</span>
       </li>

@@ -23,6 +23,8 @@ import RefundsList from './RefundsList';
 import { PaidToAccountsProvider } from './paid-to';
 import { approvedCommunityNames } from '@/lib/running-community-store';
 import DashboardHeader from '@/app/admin/DashboardHeader';
+import { kitClaimCount, readKitDuplicates } from '@/lib/kit-claim';
+import KitClaimStrip from './KitClaimStrip';
 
 export default async function RegistrantsPage({
   params,
@@ -287,11 +289,27 @@ export default async function RegistrantsPage({
   // Refunds are money, so the tab is for those who may make one (D4).
   const refunds = permissions.refund ? await refundsForEvent(id) : null;
 
+  // Kit claim (QR_KIT_CLAIM_PLAN.md): the desk link for those who work it, and
+  // the count and duplicate review once the first kit is out.
+  const canClaimKits = can(actor, 'kit:claim', reach);
+  const [kitCount, kitDuplicates] = await Promise.all([
+    kitClaimCount(id),
+    canClaimKits ? readKitDuplicates(id) : Promise.resolve([]),
+  ]);
+
   return (
     <>
       <DashboardHeader title="Registrants" crumbs={[{ label: 'Events', href: '/admin/events' }, { label: event.title }]} />
 
       <div className="admin-content">
+        {(kitCount.claimed > 0 || kitDuplicates.length > 0) && (
+          <KitClaimStrip
+            eventId={id}
+            claimed={kitCount.claimed}
+            total={kitCount.total}
+            duplicates={canClaimKits ? kitDuplicates : []}
+          />
+        )}
         <RegistrantsTabs
           initialTab={initialTab}
           registrantCount={runners.length}
@@ -312,6 +330,7 @@ export default async function RegistrantsPage({
               permissions={permissions}
               switching={switching}
               addRegistrationHref={canCreate ? `/admin/events/${id}/registrants/new` : undefined}
+              kitClaimHref={canClaimKits ? `/admin/events/${id}/kit-claim` : undefined}
               communities={permissions.edit ? await approvedCommunityNames() : []}
             />
             </PaidToAccountsProvider>

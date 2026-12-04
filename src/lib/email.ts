@@ -1,6 +1,8 @@
 import { formatEventInstant } from './event-schedule';
 import { emailedTrackUrl } from './track-link';
-import { isBankTransfer } from './registration-codes';
+import { LOGISTICS_METHODS, isBankTransfer } from './registration-codes';
+import { formatKitCode, kitQrPath } from './kit-code';
+import { SITE_URL } from './site-contact';
 import {
   type EmailMessage,
   type EmailOutcome,
@@ -178,6 +180,26 @@ export async function registrationConfirmationEmail(registration: RegistrationWi
         : { kind: 'card', rows: runnerDetailRows(registration) },
       { kind: 'heading', text: 'Payment Summary' },
       { kind: 'rows', rows: summaryRows(registration, 'Total Paid') },
+      // The kit-claim QR (QR_KIT_CLAIM_PLAN.md D13), only for a kit picked up
+      // on site. Served from SITE_URL like the logo, so an email sent from
+      // localhost shows it only once SITE_URL serves `api/kit-qr`.
+      ...(registration.logisticsMethod === LOGISTICS_METHODS.PICKUP
+        ? [
+            { kind: 'heading' as const, text: 'Kit Claim QR' },
+            {
+              kind: 'paragraph' as const,
+              segments: [
+                `Show this QR at kit claim. It releases the kit${runners.length > 1 ? 's' : ''} on this order.`,
+              ],
+            },
+            {
+              kind: 'image' as const,
+              src: `${SITE_URL}${kitQrPath(registration.kitCode)}`,
+              alt: `Kit claim QR, code ${formatKitCode(registration.kitCode)}`,
+              caption: `Code: ${formatKitCode(registration.kitCode)}`,
+            },
+          ]
+        : []),
       { kind: 'button', label: 'Track My Registration', href: trackUrl },
       {
         kind: 'note',

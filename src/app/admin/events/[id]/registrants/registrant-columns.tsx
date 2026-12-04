@@ -35,8 +35,15 @@ export const ANY_ADD_ON = '__ANY__';
  * Paid To always (it is there for its filter; the eleven columns that fit
  * beside the sidebar stay eleven). The View chip still offers both.
  */
-export function initialColumnVisibility(rows: { addOnsText?: string }[]): Record<string, boolean> {
-  return rows.some(row => row.addOnsText) ? { paidTo: false } : { addOns: false, paidTo: false };
+export function initialColumnVisibility(
+  rows: { addOnsText?: string; kitClaimedAt?: string | null }[],
+): Record<string, boolean> {
+  // Kit starts hidden until the race's first kit is released (QR_KIT_CLAIM_PLAN.md).
+  return {
+    paidTo: false,
+    ...(rows.some(row => row.addOnsText) ? {} : { addOns: false }),
+    ...(rows.some(row => row.kitClaimedAt) ? {} : { kit: false }),
+  };
 }
 
 /**
@@ -188,6 +195,17 @@ export function buildRegistrantColumns({
       accessorKey: "size",
       header: "Size",
       cell: ({ row }) => row.original.size,
+    },
+    {
+      // Whether the kit is out (QR_KIT_CLAIM_PLAN.md), released from the
+      // kit-claim desk. Sorts by the moment, so the not-yet-claimed group
+      // together.
+      id: "kit",
+      accessorFn: row => row.kitClaimedAt || '',
+      header: "Kit",
+      cell: ({ row }) => row.original.kitClaimedLabel
+        ? <span className="status-badge success" title={`Released ${row.original.kitClaimedLabel}`}>Released</span>
+        : <span className="text-[var(--text-muted)]">—</span>,
     },
     {
       // What the runner bought with their entry (ADD_ONS_PLAN.md D3), as the

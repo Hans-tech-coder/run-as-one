@@ -254,6 +254,7 @@ model Event {
   /// Optional items sold with an entry (ADD_ONS_PLAN.md): a commemorative
   /// shirt, a cap. See EventAddOn.
   addOns                      EventAddOn[]
+  kitClaims                   KitClaim[]
 }
 
 /// One account a runner can transfer to for this event.
@@ -353,6 +354,11 @@ model Registration {
   id                      String                 @id @default(cuid())
   eventId                 String
   orderRef                String                 @unique
+  /// What the runner's kit-claim QR holds (QR_KIT_CLAIM_PLAN.md D2): 12 random
+  /// hex characters, made by the database so every path that creates an order
+  /// gets one. Random rather than a signed token because the staff phone must
+  /// recognise it offline, and a signature would need the secret on the phone.
+  kitCode                 String                 @unique @default(dbgenerated("upper(substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 12))"))
   customerEmail           String
   customerName            String
   customerPhone           String?
@@ -654,10 +660,18 @@ model Runner {
   /// order reference. See STAFF_ACCESS_PLAN.md §4.5.
   deletedAt             DateTime?
   deletedById           String?
+  /// Kit released at kit claim (QR_KIT_CLAIM_PLAN.md D4). The KitClaim that
+  /// released it is `kitClaimId`; an undo clears all three only while that
+  /// claim is still the current one. `kitClaimedBy` is a name snapshot, like
+  /// `Registration.remarksBy`.
+  kitClaimedAt          DateTime?
+  kitClaimedBy          String?
+  kitClaimId            String?
   category              Category         @relation(fields: [categoryId], references: [id])
   registration          Registration     @relation(fields: [registrationId], references: [id])
   categoryChanges       CategoryChange[]
   refund                RunnerRefund?
+  kitClaims             KitClaim[]
   /// What this runner bought beside their entry (ADD_ONS_PLAN.md D3).
   addOns                RunnerAddOn[]
 
@@ -1672,4 +1686,32 @@ model PasswordReset {
   createdAt   DateTime  @default(now())
 
   @@index([accountKind, accountId])
+}
+
+/// One release (or undo) of a runner's kit, as a staff phone recorded it
+/// (QR_KIT_CLAIM_PLAN.md D4–D7). The id is made on the phone, so a sync that
+/// is sent twice stores it once. `at` is the phone's clock when staff pressed
+/// the button; `createdAt` is when it reached the server, which is what
+/// decides who was first. `outcome`: APPLIED, DUPLICATE (the runner already
+/// had a different claim when this arrived; shown for review) or IGNORED (an
+/// undo of a claim that was no longer current, or a runner gone from the race).
+model KitClaim {
+  id           String    @id
+  eventId      String
+  runnerId     String
+  action       String
+  outcome      String
+  at           DateTime
+  createdAt    DateTime  @default(now())
+  deviceId     String
+  staffId      String?
+  staffName    String
+  reviewedAt   DateTime?
+  reviewedBy   String?
+  event        Event     @relation(fields: [eventId], references: [id])
+  runner       Runner    @relation(fields: [runnerId], references: [id])
+
+  /// The review list reads a race's unreviewed duplicates.
+  @@index([eventId, outcome])
+  @@index([runnerId])
 }

@@ -114,6 +114,12 @@ export const PERMISSIONS = [
    * and feedback.
    */
   'remittance:manage',
+  /**
+   * Releasing kits at kit claim (QR_KIT_CLAIM_PLAN.md D8): scanning a
+   * runner's QR, marking kits released, undoing one, and clearing a duplicate
+   * from review. Every team role that works the claim desk; not a viewer.
+   */
+  'kit:claim',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -210,9 +216,9 @@ export const ROLE_HINTS: Record<Role | MembershipRole, string> = {
   OWNER: "Run As One's own account. Every event, every setting, and the only account that can waive the admin fee on a pacer's entry.",
   ADMIN: "Every event, the team, client submissions, clubs, feedback and remittances. Cannot delete an event, change organizer settings, or waive Run As One's admin fee on a pacer's entry.",
   STAFF: 'Only the events you assign, with a role on each.',
-  EVENT_MANAGER: 'Runs the event: edits it, settles payments, edits runners and loads results. Cannot remove a runner.',
-  VALIDATOR: 'Checks payment proofs and settles orders. Cannot edit or remove a runner.',
-  ENCODER: 'Loads the results sheet and reads registrants. Cannot settle an order.',
+  EVENT_MANAGER: 'Runs the event: edits it, settles payments, edits runners, releases kits and loads results. Cannot remove a runner.',
+  VALIDATOR: 'Checks payment proofs, settles orders and releases kits. Cannot edit or remove a runner.',
+  ENCODER: 'Loads the results sheet, reads registrants and releases kits. Cannot settle an order.',
   VIEWER: 'Sees the event, its registrants and its promotions. Changes nothing.',
 };
 
@@ -253,6 +259,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'activity:view': 'Read the activity trail',
   'platform:manage': 'Clients, clubs, feedback and fees',
   'remittance:manage': 'Record remittances to organizers',
+  'kit:claim': 'Release kits at kit claim',
 };
 
 /** STAFF_ACCESS_PLAN.md §3, as data. */
@@ -286,6 +293,7 @@ const MATRIX: Record<Permission, readonly Role[]> = {
   'activity:view': ['OWNER', 'ADMIN'],
   'platform:manage': ['OWNER', 'ADMIN'],
   'remittance:manage': ['OWNER', 'ADMIN'],
+  'kit:claim': ['OWNER', 'ADMIN', 'EVENT_MANAGER', 'VALIDATOR', 'ENCODER'],
 };
 
 export function roleCan(role: Role, permission: Permission): boolean {

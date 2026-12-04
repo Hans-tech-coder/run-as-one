@@ -13,7 +13,7 @@ of searching for them. Generated from the tree, so it cannot drift.
 grep -n "promo" docs/FEATURE-MAP.md
 ```
 
-54 pages · 103 API routes · 187 modules in `src/lib` · 777 files · 134,418 lines
+55 pages · 107 API routes · 189 modules in `src/lib` · 789 files · 136,087 lines
 
 ---
 
@@ -31,8 +31,9 @@ The route, the server component behind it, and the client components beside it.
 | `/admin/communities` | [`/admin/communities/page.tsx`](../src/app/admin/communities/page.tsx) | `CommunitiesClient.tsx` |
 | `/admin/events` | [`/admin/events/page.tsx`](../src/app/admin/events/page.tsx) | `AddOnFormModal.tsx` `AddOnsPanel.tsx` `AfterRacePanel.tsx` `bank-account-draft.ts` `BankAccountsPanel.tsx` `BasicInfoPanel.tsx` `BibMedalFields.tsx` `category-draft.ts` `CategoryChangeSettings.tsx` `CategoryGroupField.tsx` `ConsentWaiverField.tsx` `DeleteEventModal.tsx` `DescriptionEditor.tsx` `event-columns.tsx` `event-form-draft.ts` `event-not-found.ts` `event-row.ts` `EventActionsMenu.tsx` `EventClientField.tsx` `EventFormatPanel.tsx` `EventFormResultModals.tsx` `EventOptionsPanel.tsx` `EventPromotionsPanel.tsx` `EventProvinceField.tsx` `EventRowCells.tsx` `EventsTableClient.tsx` `HighlightsField.tsx` `HighlightsModal.tsx` `InclusionsField.tsx` `LogisticsPanel.tsx` `ManageSignUpsModal.tsx` `PosterField.tsx` `publish-draft.ts` `PublishingPanel.tsx` `PublishModal.tsx` `PublishPicker.tsx` `registration-opening.ts` `registration-state-badge.ts` `RegistrationFeesPanel.tsx` `RegistrationFormPicker.tsx` `RegistrationOpeningPicker.tsx` `useEventImageUpload.ts` `useEventPublishActions.ts` `useEventRowActions.ts` `useManageSignUps.ts` |
 | `/admin/events/[id]/edit` | [`/admin/events/[id]/edit/page.tsx`](../src/app/admin/events/[id]/edit/page.tsx) | `CertificatePointer.tsx` `event-edit-draft.ts` `RegistrationHoldFields.tsx` `useSignUpWindow.ts` |
+| `/admin/events/[id]/kit-claim` | [`/admin/events/[id]/kit-claim/page.tsx`](../src/app/admin/events/[id]/kit-claim/page.tsx) | `kit-claim-store.ts` `KitClaimDesk.tsx` `KitScanner.tsx` `useKitDesk.ts` |
 | `/admin/events/[id]/pacers` | [`/admin/events/[id]/pacers/page.tsx`](../src/app/admin/events/[id]/pacers/page.tsx) | `AddPacerModal.tsx` `EditPacerModal.tsx` `pacer-row.ts` `PacerActionsMenu.tsx` `PacersClient.tsx` `use-pacer-actions.tsx` |
-| `/admin/events/[id]/registrants` | [`/admin/events/[id]/registrants/page.tsx`](../src/app/admin/events/[id]/registrants/page.tsx) | `AwaitingChangeActions.tsx` `CancelOrderModal.tsx` `category-change-display.tsx` `CategoryChangeEmailModal.tsx` `CategoryChangeHistory.tsx` `CategoryChangeModal.tsx` `CategoryChangePaymentChoice.tsx` `CategoryChangeQuote.tsx` `CategoryChangesModal.tsx` `ColumnsViewMenu.tsx` `DeleteRegistrantModals.tsx` `email-handoff.ts` `FollowUpModal.tsx` `logistics-change-display.tsx` `ManualEmailModal.tsx` `NeedsAttentionMenu.tsx` `OrderSwitchModal.tsx` `paid-to.tsx` `PaymentCorrectionModal.tsx` `PaymentLinkEmailModal.tsx` `ProofLightbox.tsx` `ProofPreview.tsx` `reference-held.tsx` `RefundsList.tsx` `registrant-columns.tsx` `registrant-csv.ts` `registrant-display.tsx` `registrant-row-patches.ts` `registrant-rows.ts` `RegistrantActionsMenu.tsx` `RegistrantCards.tsx` `RegistrantDetailModal.tsx` `RegistrantGuardianConsent.tsx` `RegistrantHistoryModal.tsx` `RegistrantRowActions.tsx` `RegistrantsBulkBar.tsx` `RegistrantsDataTable.tsx` `RegistrantsTable.tsx` `RegistrantsTabs.tsx` `RegistrantsToolbar.tsx` `RegistrantTransactionFields.tsx` `RemarksModal.tsx` `RunnerAddressEditor.tsx` `RunnerEditModal.tsx` `RunnerRefundFigures.tsx` `RunnerRefundModal.tsx` `SendLinksButton.tsx` `ship-kits-address.tsx` `ship-kits-fields.tsx` `ShipKitsPanel.tsx` `SwitchEmailModal.tsx` `SwitchHistory.tsx` `ToolbarMoreMenu.tsx` `unpaid-columns.tsx` `UnpaidCheckoutActions.tsx` `UnpaidCheckoutCards.tsx` `UnpaidCheckoutsList.tsx` `useCategoryChangeModal.ts` `useCategoryChanges.tsx` `useOrderSwitch.tsx` `usePaymentCorrection.tsx` `usePaymentStatus.ts` `useRegistrantHistory.tsx` `useRunnerEdit.tsx` `useShipKits.ts` `WaitingSwitchActions.tsx` |
+| `/admin/events/[id]/registrants` | [`/admin/events/[id]/registrants/page.tsx`](../src/app/admin/events/[id]/registrants/page.tsx) | `AwaitingChangeActions.tsx` `CancelOrderModal.tsx` `category-change-display.tsx` `CategoryChangeEmailModal.tsx` `CategoryChangeHistory.tsx` `CategoryChangeModal.tsx` `CategoryChangePaymentChoice.tsx` `CategoryChangeQuote.tsx` `CategoryChangesModal.tsx` `ColumnsViewMenu.tsx` `DeleteRegistrantModals.tsx` `email-handoff.ts` `FollowUpModal.tsx` `KitClaimStrip.tsx` `logistics-change-display.tsx` `ManualEmailModal.tsx` `NeedsAttentionMenu.tsx` `OrderSwitchModal.tsx` `paid-to.tsx` `PaymentCorrectionModal.tsx` `PaymentLinkEmailModal.tsx` `ProofLightbox.tsx` `ProofPreview.tsx` `reference-held.tsx` `RefundsList.tsx` `registrant-columns.tsx` `registrant-csv.ts` `registrant-display.tsx` `registrant-row-patches.ts` `registrant-rows.ts` `RegistrantActionsMenu.tsx` `RegistrantCards.tsx` `RegistrantDetailModal.tsx` `RegistrantGuardianConsent.tsx` `RegistrantHistoryModal.tsx` `RegistrantRowActions.tsx` `RegistrantsBulkBar.tsx` `RegistrantsDataTable.tsx` `RegistrantsTable.tsx` `RegistrantsTabs.tsx` `RegistrantsToolbar.tsx` `RegistrantTransactionFields.tsx` `RemarksModal.tsx` `RunnerAddressEditor.tsx` `RunnerEditModal.tsx` `RunnerRefundFigures.tsx` `RunnerRefundModal.tsx` `SendLinksButton.tsx` `ship-kits-address.tsx` `ship-kits-fields.tsx` `ShipKitsPanel.tsx` `SwitchEmailModal.tsx` `SwitchHistory.tsx` `ToolbarMoreMenu.tsx` `unpaid-columns.tsx` `UnpaidCheckoutActions.tsx` `UnpaidCheckoutCards.tsx` `UnpaidCheckoutsList.tsx` `useCategoryChangeModal.ts` `useCategoryChanges.tsx` `useOrderSwitch.tsx` `usePaymentCorrection.tsx` `usePaymentStatus.ts` `useRegistrantHistory.tsx` `useRunnerEdit.tsx` `useShipKits.ts` `WaitingSwitchActions.tsx` |
 | `/admin/events/[id]/registrants/[runnerId]/consent` | [`/admin/events/[id]/registrants/[runnerId]/consent/page.tsx`](../src/app/admin/events/[id]/registrants/[runnerId]/consent/page.tsx) | `PrintableSheet.tsx` |
 | `/admin/events/[id]/registrants/new` | [`/admin/events/[id]/registrants/new/page.tsx`](../src/app/admin/events/[id]/registrants/new/page.tsx) | `staff-registration.ts` `staff-runner-parts.tsx` `StaffOrderPanel.tsx` `StaffRegistrationForm.tsx` `StaffRunnerFields.tsx` `StaffTotalPanel.tsx` `useStaffRunners.ts` |
 | `/admin/events/new` | [`/admin/events/new/page.tsx`](../src/app/admin/events/new/page.tsx) | `NewEventForm.tsx` |
@@ -102,6 +103,9 @@ The route, the server component behind it, and the client components beside it.
 | `/api/admin/events/[id]/add-ons` | GET POST | [`/admin/events/[id]/add-ons/route.ts`](../src/app/api/admin/events/[id]/add-ons/route.ts) |
 | `/api/admin/events/[id]/add-ons/[addOnId]` | PATCH DELETE | [`/admin/events/[id]/add-ons/[addOnId]/route.ts`](../src/app/api/admin/events/[id]/add-ons/[addOnId]/route.ts) |
 | `/api/admin/events/[id]/certificate` | PUT | [`/admin/events/[id]/certificate/route.ts`](../src/app/api/admin/events/[id]/certificate/route.ts) |
+| `/api/admin/events/[id]/kit-claim/review` | POST | [`/admin/events/[id]/kit-claim/review/route.ts`](../src/app/api/admin/events/[id]/kit-claim/review/route.ts) |
+| `/api/admin/events/[id]/kit-claim/roster` | GET | [`/admin/events/[id]/kit-claim/roster/route.ts`](../src/app/api/admin/events/[id]/kit-claim/roster/route.ts) |
+| `/api/admin/events/[id]/kit-claim/sync` | POST | [`/admin/events/[id]/kit-claim/sync/route.ts`](../src/app/api/admin/events/[id]/kit-claim/sync/route.ts) |
 | `/api/admin/events/[id]/pacers` | GET POST | [`/admin/events/[id]/pacers/route.ts`](../src/app/api/admin/events/[id]/pacers/route.ts) |
 | `/api/admin/events/[id]/pacers/[pacerId]` | PATCH DELETE | [`/admin/events/[id]/pacers/[pacerId]/route.ts`](../src/app/api/admin/events/[id]/pacers/[pacerId]/route.ts) |
 | `/api/admin/events/[id]/publish` | PUT | [`/admin/events/[id]/publish/route.ts`](../src/app/api/admin/events/[id]/publish/route.ts) |
@@ -177,6 +181,7 @@ The route, the server component behind it, and the client components beside it.
 | `/api/contact` | POST | [`/contact/route.ts`](../src/app/api/contact/route.ts) |
 | `/api/cron/expire-pending` | — | [`/cron/expire-pending/route.ts`](../src/app/api/cron/expire-pending/route.ts) |
 | `/api/feedback` | POST | [`/feedback/route.ts`](../src/app/api/feedback/route.ts) |
+| `/api/kit-qr/[code]` | GET | [`/kit-qr/[code]/route.ts`](../src/app/api/kit-qr/[code]/route.ts) |
 | `/api/logistics-change/checkout` | POST | [`/logistics-change/checkout/route.ts`](../src/app/api/logistics-change/checkout/route.ts) |
 | `/api/logistics-change/details` | POST | [`/logistics-change/details/route.ts`](../src/app/api/logistics-change/details/route.ts) |
 | `/api/logistics-change/proof` | POST | [`/logistics-change/proof/route.ts`](../src/app/api/logistics-change/proof/route.ts) |
@@ -277,6 +282,8 @@ the file itself.
 | [`inclusion-icon.ts`](../src/lib/inclusion-icon.ts) | Which icon stands for a line of "What's Included". |
 | [`inclusions.ts`](../src/lib/inclusions.ts) | What a category or package gets you, as a list. |
 | [`jwt.ts`](../src/lib/jwt.ts) | — |
+| [`kit-claim.ts`](../src/lib/kit-claim.ts) | Kit claim: who may release kits for a race, what a staff phone downloads to work offline, and how what it did is applied when it syncs (QR_KIT_CLAI… |
+| [`kit-code.ts`](../src/lib/kit-code.ts) | The kit code: what a runner's kit-claim QR holds, and how it is written and read back (QR_KIT_CLAIM_PLAN.md D2). |
 | [`logistics-change-context.ts`](../src/lib/logistics-change-context.ts) | What a delivery switch is decided from, and the locks every switch write takes. |
 | [`logistics-change-expiry.ts`](../src/lib/logistics-change-expiry.ts) | When an unpaid delivery switch lapses (L12). |
 | [`logistics-change-outcome.ts`](../src/lib/logistics-change-outcome.ts) | How a waiting delivery switch ends: `applyLogisticsChange` (once its fee is paid, under `lockSwitch`, claimed on `AWAITING_PAYMENT` — and, for staf… |
@@ -426,12 +433,13 @@ when a task touches one, split it before editing rather than after.
 | 452 | [`src/app/s/[site]/results/[slug]/full/FullResultsClient.tsx`](../src/app/s/[site]/results/[slug]/full/FullResultsClient.tsx) |
 | 448 | [`src/app/admin/events/[id]/registrants/RegistrantActionsMenu.tsx`](../src/app/admin/events/[id]/registrants/RegistrantActionsMenu.tsx) |
 | 443 | [`src/app/admin/events/[id]/edit/page.tsx`](../src/app/admin/events/[id]/edit/page.tsx) |
+| 443 | [`src/app/admin/events/[id]/registrants/RegistrantsTable.tsx`](../src/app/admin/events/[id]/registrants/RegistrantsTable.tsx) |
 | 441 | [`src/lib/actor.ts`](../src/lib/actor.ts) |
 | 440 | [`src/app/events/[slug]/register/RunnerCard.tsx`](../src/app/events/[slug]/register/RunnerCard.tsx) |
-| 439 | [`src/app/admin/events/[id]/registrants/RegistrantsTable.tsx`](../src/app/admin/events/[id]/registrants/RegistrantsTable.tsx) |
 | 439 | [`src/app/admin/events/[id]/registrants/UnpaidCheckoutsList.tsx`](../src/app/admin/events/[id]/registrants/UnpaidCheckoutsList.tsx) |
 | 434 | [`src/lib/activity.ts`](../src/lib/activity.ts) |
-| 426 | [`src/app/admin/your-events/[id]/RaceReport.tsx`](../src/app/admin/your-events/[id]/RaceReport.tsx) |
+| 429 | [`src/app/admin/your-events/[id]/RaceReport.tsx`](../src/app/admin/your-events/[id]/RaceReport.tsx) |
+| 425 | [`src/app/admin/events/[id]/kit-claim/KitClaimDesk.tsx`](../src/app/admin/events/[id]/kit-claim/KitClaimDesk.tsx) |
 | 425 | [`src/app/admin/events/[id]/registrants/useCategoryChangeModal.ts`](../src/app/admin/events/[id]/registrants/useCategoryChangeModal.ts) |
 | 425 | [`src/app/api/checkout/route.ts`](../src/app/api/checkout/route.ts) |
 | 424 | [`src/lib/category-change-store.ts`](../src/lib/category-change-store.ts) |
@@ -441,6 +449,7 @@ when a task touches one, split it before editing rather than after.
 | 418 | [`src/app/admin/events/[id]/registrants/RegistrantDetailModal.tsx`](../src/app/admin/events/[id]/registrants/RegistrantDetailModal.tsx) |
 | 417 | [`src/lib/logistics-change-payment.ts`](../src/lib/logistics-change-payment.ts) |
 | 417 | [`src/lib/notification-store.ts`](../src/lib/notification-store.ts) |
+| 411 | [`src/lib/track.ts`](../src/lib/track.ts) |
 | 408 | [`src/lib/audit.ts`](../src/lib/audit.ts) |
 | 406 | [`src/app/events/[slug]/register/validation.ts`](../src/app/events/[slug]/register/validation.ts) |
 | 401 | [`src/app/admin/activity/ActivityClient.tsx`](../src/app/admin/activity/ActivityClient.tsx) |
