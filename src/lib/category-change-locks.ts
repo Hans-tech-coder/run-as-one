@@ -1,6 +1,7 @@
 import 'server-only';
 import { Prisma } from '@prisma/client';
 import { CLOSED_NOW_SQL } from '@/lib/bib-medal';
+import { coupleChangeError, isCouple } from '@/lib/category-group';
 import { lockEventRow } from '@/lib/registration-gate';
 import { takenSlotsByCategory } from '@/lib/slot-holds';
 import {
@@ -38,15 +39,19 @@ import {
  *
  * A closed option has no seat for anyone new, cap or no cap, and closed means
  * `CLOSED_NOW_SQL`: a Bib + Medal not open yet and a Full it has replaced
- * count, as they do at checkout. `closed` is read
+ * count, as they do at checkout. A category turned into a couple since the
+ * caller read it takes nobody either. Both are read
  * from the locked row, not the caller's copy, as `reserveSlots` does; an
  * uncapped option has no count to protect, so `FOR SHARE` is enough.
  */
 export async function claimSeat(tx: Prisma.TransactionClient, to: Pick<CategoryRow, 'id' | 'name' | 'slotLimit'>) {
   const lock = to.slotLimit && to.slotLimit > 0 ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`;
-  const [row] = await tx.$queryRaw<{ closed: boolean }[]>(
-    Prisma.sql`SELECT ${Prisma.raw(CLOSED_NOW_SQL)} AS "closed" FROM "Category" WHERE "id" = ${to.id} ${lock}`,
+  const [row] = await tx.$queryRaw<{ closed: boolean; groupSize: number }[]>(
+    Prisma.sql`SELECT ${Prisma.raw(CLOSED_NOW_SQL)} AS "closed", "groupSize" FROM "Category" WHERE "id" = ${to.id} ${lock}`,
   );
+  if (row && isCouple(row)) {
+    throw new CategoryChangeRefused(409, coupleChangeError({}, row) ?? '');
+  }
   if (row?.closed) {
     throw new CategoryChangeRefused(
       409,

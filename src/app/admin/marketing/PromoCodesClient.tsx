@@ -634,7 +634,15 @@ export default function PromoCodesClient({
             // prices for a promotion that never charges by them.
             categoryPrices:
               form.discountType === DISCOUNT_TYPES.CATEGORY_PRICE
-                ? form.categoryPrices
+                ? claim === 'VOUCHERS'
+                  // A couple's box is disabled for vouchers, so nothing typed
+                  // in it before the switch is sent.
+                  ? Object.fromEntries(
+                      Object.entries(form.categoryPrices).filter(
+                        ([id]) => !scopedCategories.some(c => c.id === id && isCouple(c)),
+                      ),
+                    )
+                  : form.categoryPrices
                 : {},
             // Only the kind that has a price list to cap. A group deal
             // posting the boxes it never rendered would be inventing values.

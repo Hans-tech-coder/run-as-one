@@ -9,8 +9,8 @@ import { COUPLE_GROUP_SIZE, SOLO_GROUP_SIZE } from '@/lib/category-group';
  *
  * The same radio cards as the distances-or-packages choice above it, two to a
  * row even on a phone because each is only a word and a line. Locked once the
- * option has runners or a promotion price: a solo runner did not pay for half
- * of a couple (lib/category-group.ts). The lock says so instead of only
+ * option has anything tied to it: a solo runner did not pay for half of a
+ * couple (lib/category-group-lock.ts). The lock says so instead of only
  * disabling the cards, and the save refuses it again (update-event.ts).
  */
 
@@ -83,7 +83,7 @@ export default function CategoryGroupField({
       {locked && (
         <p className="flex items-start gap-2 text-xs opacity-70 mt-2 mb-0">
           <Lock size={14} aria-hidden="true" className="shrink-0 mt-0.5" />
-          {`Locked because this ${rowLabel} already has runners, a promotion price or a pacer code. Add a new one to sell the other kind.`}
+          {`Locked because this ${rowLabel} already has runners, results, category changes or promotions tied to it. Add a new one to sell the other kind.`}
         </p>
       )}
     </div>

@@ -7,9 +7,9 @@ import type { OrderBasis, PromoTerms } from '@/lib/discount';
  * price every other order.
  *
  * **The rule this module owns:**
- * - a couple is two runners at half the couple price each, so a percentage
- *   needs no branch, and a **fixed amount comes off the couple price once**,
- *   split across the two;
+ * - a couple is two runners at half the couple price each, so a **percentage or
+ *   fixed amount is taken once, off the couple price**, and split across the
+ *   two: a percentage floored on each half would lose a centavo;
  * - a capped code still counts runners, so a couple uses 2, and it is **both
  *   runners or neither**: a couple price half discounted is a price nobody
  *   published;
@@ -25,7 +25,7 @@ export function isCoupleOrder(order: Pick<OrderBasis, 'runnerCategories'>): bool
 }
 
 /**
- * A fixed amount taken once off the whole entry, split evenly across its
+ * An amount taken once off the whole entry, split evenly across its
  * runners with an odd centavo on the first. What one runner's own line cannot
  * absorb moves to the other, so the amount off is the amount promised unless
  * the entry costs less than it.

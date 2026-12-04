@@ -13,7 +13,7 @@ of searching for them. Generated from the tree, so it cannot drift.
 grep -n "promo" docs/FEATURE-MAP.md
 ```
 
-53 pages · 103 API routes · 186 modules in `src/lib` · 774 files · 133,958 lines
+53 pages · 103 API routes · 187 modules in `src/lib` · 775 files · 134,185 lines
 
 ---
 
@@ -222,6 +222,7 @@ the file itself.
 | [`category-change-view.ts`](../src/lib/category-change-view.ts) | A change as the registrants screen reads it, and its applied email's delivery. |
 | [`category-change.ts`](../src/lib/category-change.ts) | **What moving a paid runner to another category costs, and when it may happen** (CATEGORY_CHANGE_PLAN.md D3–D13). |
 | [`category-distance.ts`](../src/lib/category-distance.ts) | A category filter lists races shortest first: 1K, 3K, 5K, 10K, Half Marathon, 32K, Full Marathon. |
+| [`category-group-lock.ts`](../src/lib/category-group-lock.ts) | When solo-or-couple is locked: anything tied to the category or its Bib + Medal version (runners, results, category changes, promotion prices, one-… |
 | [`category-group.ts`](../src/lib/category-group.ts) | Solo or couple, and what that does to price and slots (`COUPLE_CATEGORY_PLAN.md` Batch 1). |
 | [`category-order.ts`](../src/lib/category-order.ts) | The order an event's categories are listed in, everywhere. |
 | [`certificate-settings.ts`](../src/lib/certificate-settings.ts) | What an event's certificate settings mean, and which of the two layouts an organizer's template is drawn in. |
@@ -394,8 +395,8 @@ when a task touches one, split it before editing rather than after.
 
 | Lines | File |
 | --- | --- |
-| 2303 | [`src/app/admin/marketing/PromoCodesClient.tsx`](../src/app/admin/marketing/PromoCodesClient.tsx) |
-| 1656 | [`src/lib/discount.ts`](../src/lib/discount.ts) |
+| 2311 | [`src/app/admin/marketing/PromoCodesClient.tsx`](../src/app/admin/marketing/PromoCodesClient.tsx) |
+| 1668 | [`src/lib/discount.ts`](../src/lib/discount.ts) |
 | 1583 | [`src/app/events/[slug]/register/RegistrationWizardClient.tsx`](../src/app/events/[slug]/register/RegistrationWizardClient.tsx) |
 | 1308 | [`src/app/events/[slug]/register/BankTransferWizardClient.tsx`](../src/app/events/[slug]/register/BankTransferWizardClient.tsx) |
 | 1179 | [`src/app/admin/settings/SettingsPanels.tsx`](../src/app/admin/settings/SettingsPanels.tsx) |
@@ -406,11 +407,11 @@ when a task touches one, split it before editing rather than after.
 | 693 | [`src/app/admin/AdminDatePicker.tsx`](../src/app/admin/AdminDatePicker.tsx) |
 | 648 | [`src/lib/email-document.ts`](../src/lib/email-document.ts) |
 | 621 | [`src/lib/registration-gate.ts`](../src/lib/registration-gate.ts) |
-| 611 | [`src/app/api/admin/events/[id]/update-event.ts`](../src/app/api/admin/events/[id]/update-event.ts) |
+| 600 | [`src/app/api/admin/events/[id]/update-event.ts`](../src/app/api/admin/events/[id]/update-event.ts) |
+| 600 | [`src/lib/promo-input.ts`](../src/lib/promo-input.ts) |
 | 571 | [`src/lib/add-ons.ts`](../src/lib/add-ons.ts) |
 | 570 | [`src/app/admin/events/[id]/registrants/PaymentCorrectionModal.tsx`](../src/app/admin/events/[id]/registrants/PaymentCorrectionModal.tsx) |
 | 567 | [`src/app/admin/NotificationsCenter.tsx`](../src/app/admin/NotificationsCenter.tsx) |
-| 542 | [`src/lib/promo-input.ts`](../src/lib/promo-input.ts) |
 | 541 | [`src/app/api/admin/registrations/[id]/status/route.ts`](../src/app/api/admin/registrations/[id]/status/route.ts) |
 | 525 | [`src/app/admin/events/[id]/registrants/RunnerEditModal.tsx`](../src/app/admin/events/[id]/registrants/RunnerEditModal.tsx) |
 | 518 | [`src/app/admin/DashboardShell.tsx`](../src/app/admin/DashboardShell.tsx) |

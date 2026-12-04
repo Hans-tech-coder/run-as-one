@@ -238,6 +238,10 @@ export default function PacersClient({
     </div>
   );
 
+  // A pacer code is one free entry, and a couple is two runners on one order,
+  // so a couple category is never offered.
+  const soloCategories = categories.filter(category => !isCouple(category));
+
   return (
     <>
       {/* The reminder, above everything. It is a status message rather than
@@ -269,7 +273,7 @@ export default function PacersClient({
 
       <div className="admin-toolbar" style={{ padding: '0 0 16px 0', borderBottom: 'none' }}>
         <div className="toolbar-actions">
-          <button type="button" onClick={() => setIsAddOpen(true)} className="btn-light" disabled={categories.length === 0}>
+          <button type="button" onClick={() => setIsAddOpen(true)} className="btn-light" disabled={soloCategories.length === 0}>
             <Plus size={16} /> Add Pacer
           </button>
         </div>
@@ -278,6 +282,11 @@ export default function PacersClient({
       {categories.length === 0 ? (
         <div className="border border-[var(--dash-border)] rounded-panel py-16 px-4 text-center text-[var(--text-muted)]">
           This race has no categories yet, so there is nothing for a pacer to run. Add a distance
+          category to the event first.
+        </div>
+      ) : soloCategories.length === 0 && groups.length === 0 ? (
+        <div className="border border-[var(--dash-border)] rounded-panel py-16 px-4 text-center text-[var(--text-muted)]">
+          Every category of this race is for couples, and a pacer code is one free entry. Add a solo
           category to the event first.
         </div>
       ) : groups.length === 0 ? (
@@ -363,9 +372,7 @@ export default function PacersClient({
       {isAddOpen && (
         <AddPacerModal
           eventId={eventId}
-          // A pacer code is one free entry, and a couple is two runners on
-          // one order, so a couple category is never offered.
-          categories={categories.filter(category => !isCouple(category))}
+          categories={soloCategories}
           canWaiveAdminFee={canWaiveAdminFee}
           onClose={() => setIsAddOpen(false)}
         />

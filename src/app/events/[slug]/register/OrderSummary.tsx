@@ -142,7 +142,7 @@ export default function OrderSummary({
                 <div className="text-white font-medium break-words">{part.code}</div>
                 <div className="text-xs text-secondary">
                   {part.label}
-                  <AppliedToNote part={part} categories={categories} participants={participants} />
+                  <AppliedToNote part={part} categories={categories} participants={participants} coupleOrder={couple !== null} />
                 </div>
               </div>
               {/* A priced-in promotion is named but not subtracted again: the
@@ -253,21 +253,24 @@ function promotionAmount(
 
 /**
  * Who a per-runner percentage or fixed promotion landed on, when that is not
- * simply everyone on the order.
+ * simply everyone on the order. Never on a couple, which is discounted whole.
  */
 function AppliedToNote({
   part,
   categories,
   participants,
+  coupleOrder,
 }: {
   part: AppliedDiscount;
   categories: { id: string; name: string }[];
   participants: { categoryId: string }[];
+  coupleOrder: boolean;
 }) {
   if (
-    part.type !== "PERCENTAGE" &&
-    part.type !== "FIXED" &&
-    !(part.type === "CATEGORY_PRICE" && part.usageLimit === 1)
+    coupleOrder ||
+    (part.type !== "PERCENTAGE" &&
+      part.type !== "FIXED" &&
+      !(part.type === "CATEGORY_PRICE" && part.usageLimit === 1))
   ) {
     return null;
   }

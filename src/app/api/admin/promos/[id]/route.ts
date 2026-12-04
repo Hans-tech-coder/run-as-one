@@ -129,6 +129,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       // The runners already counted, so a new runner limit cannot go under
       // them. A batch's limit is fixed at 1 below, so its count is not asked.
       existing.batchLabel ? undefined : { usageCount: existing.usageCount, id: existing.id },
+      { singleUse: Boolean(existing.batchLabel) },
     );
     if ('problem' in terms) {
       return NextResponse.json(terms.problem, { status: 400 });

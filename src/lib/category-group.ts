@@ -156,9 +156,44 @@ export function participantGroupError(
   return undefined;
 }
 
+/**
+ * What to ask before a couple pick moves runners who did not make it, or null
+ * when nobody is surprised: one runner alone, or an order already a couple.
+ * Both wizards ask it, public and staff.
+ */
+export function coupleSwitchPrompt(input: {
+  name: string;
+  /** The card it was picked on. */
+  index: number;
+  runnerCount: number;
+  alreadyCouple: boolean;
+  /** Runner 2 has a category of their own chosen. */
+  secondHasCategory: boolean;
+  /** Everyone past Runner 2, as `dropList` words it. Empty when there is nobody. */
+  dropped: string;
+}): { title: string; message: string; cancelLabel: string } | null {
+  if (input.alreadyCouple) return null;
+  const extras = input.runnerCount - COUPLE_GROUP_SIZE;
+  if (extras <= 0 && input.index === 0 && !input.secondHasCategory) return null;
+
+  const moves = `Runner 1 and Runner 2 will both switch to ${input.name}, and any add-ons it does not offer will be removed.`;
+  if (extras > 0) {
+    return {
+      title: `Remove ${extras === 1 ? 'Runner 3' : `Runners 3 to ${input.runnerCount}`}?`,
+      message: `${input.name} is for exactly ${COUPLE_GROUP_SIZE} runners. ${input.dropped} will be removed from this order, with everything typed for ${extras === 1 ? 'that runner' : 'them'}. ${moves}`,
+      cancelLabel: 'Keep All Runners',
+    };
+  }
+  return {
+    title: 'Switch Both Runners?',
+    message: `${input.name} is one entry for ${COUPLE_GROUP_SIZE} runners. ${moves}`,
+    cancelLabel: 'Keep Categories',
+  };
+}
+
 /** Why a category can no longer move between solo and couple. */
 export function groupSizeLockedError(name: string): string {
-  return `${name} cannot switch between solo and couple any more, because it already has runners, a promotion price or a pacer code. Add a new category instead.`;
+  return `${name} cannot switch between solo and couple any more, because it already has runners, results, category changes or promotions tied to it. Add a new category instead.`;
 }
 
 export type CategoryGroupField = 'groupSize' | 'price' | 'slotLimit';

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useAlert } from "@/components/ui/AlertProvider";
-import { COUPLE_GROUP_SIZE, isCouple } from "@/lib/category-group";
+import { COUPLE_GROUP_SIZE, coupleSwitchPrompt, isCouple } from "@/lib/category-group";
 import { picksAllowedIn, withRaceSizeFilled, type AddOnPick, type PublicAddOn } from "@/lib/add-ons";
 import { sellsPackages } from "@/lib/event-type";
 import { needsGuardianConsent } from "@/lib/minor-consent";
@@ -166,13 +166,11 @@ export function useRunners({
     field: keyof Participant,
     value: string,
   ) => {
-    const newParticipants = [...participants];
     // Names and free-text notes are stored uppercase (lib/text-case.ts), so
     // they are uppercased here rather than only in the API — the runner should
     // read back the value the database will actually hold, not discover it on
     // their confirmation email.
-    newParticipants[index] = {
-      ...newParticipants[index],
+    const patch: Partial<Participant> = {
       [field]: isUppercasedRunnerField(field)
         ? upperCaseAsTyped(value)
         : value,
@@ -181,16 +179,17 @@ export function useRunners({
     // retires the guardian panel, and its answers go with it so nothing stale
     // is submitted.
     if (field === "birthdate" && !needsGuardianConsent(value, event.date)) {
-      newParticipants[index] = { ...newParticipants[index], ...NO_GUARDIAN };
+      Object.assign(patch, NO_GUARDIAN);
     }
-    // A shirt add-on picked before the race size takes that size too.
-    if (field === "singletSize") {
-      newParticipants[index] = {
-        ...newParticipants[index],
-        addOns: withRaceSizeFilled(newParticipants[index].addOns, event.addOns ?? [], value),
-      };
-    }
-    setParticipants(newParticipants);
+    setParticipants((prev) =>
+      prev.map((p, i) => {
+        if (i !== index) return p;
+        // A shirt add-on picked before the race size takes that size too.
+        return field === "singletSize"
+          ? { ...p, ...patch, addOns: withRaceSizeFilled(p.addOns, event.addOns ?? [], value) }
+          : { ...p, ...patch };
+      }),
+    );
   };
 
   /** The Home Address block: four parts and the "same address as" choice. */
@@ -235,22 +234,26 @@ export function useRunners({
     };
   };
 
-  /** Writes the list with these runners moved, and each one's add-on notice. */
-  const moveTo = (runners: Participant[], categoryId: string, only?: number) => {
-    const notices: Record<number, string | null | undefined> = {};
-    setParticipants(
-      runners.map((runner, i) => {
-        if (only !== undefined && i !== only) return runner;
-        const result = moved(runner, categoryId);
-        notices[runner.id] = result.notice;
-        return result.runner;
-      }),
+  /**
+   * Writes the list `arrange` leaves with its runners moved, and each one's
+   * add-on notice. `only` is the one runner to move, by id.
+   */
+  const moveTo = (
+    arrange: (runners: Participant[]) => Participant[],
+    categoryId: string,
+    only?: number,
+  ) => {
+    const moves = (runner: Participant) => only === undefined || runner.id === only;
+    setParticipants((prev) =>
+      arrange(prev).map((runner) => (moves(runner) ? moved(runner, categoryId).runner : runner)),
     );
+    const notices = arrange(participants)
+      .filter(moves)
+      .map((runner) => ({ id: runner.id, notice: moved(runner, categoryId).notice }));
     setAddOnNotices((prev) => {
       const next = { ...prev };
-      for (const runner of runners) {
-        if (!(runner.id in notices)) continue;
-        const notice = notices[runner.id];
+      for (const runner of notices) {
+        const { notice } = runner;
         if (notice) next[runner.id] = notice;
         else delete next[runner.id];
       }
@@ -271,30 +274,37 @@ export function useRunners({
     const target = event.categories.find((c) => c.id === categoryId);
 
     if (isCouple(target)) {
-      const extras = participants.slice(COUPLE_GROUP_SIZE);
-      if (extras.length > 0) {
+      const prompt = coupleSwitchPrompt({
+        name: target?.name ?? "This category",
+        index,
+        runnerCount: participants.length,
+        alreadyCouple: isCouple(categoryOf(participants[0])),
+        secondHasCategory: Boolean(participants[1]?.categoryId),
+        dropped: dropList(participants.slice(COUPLE_GROUP_SIZE)),
+      });
+      if (prompt) {
         const agreed = await confirm({
           variant: "danger",
-          title: `Remove ${extras.length === 1 ? "Runner 3" : `Runners 3 to ${participants.length}`}?`,
-          message: `${target?.name ?? "This category"} is for exactly ${COUPLE_GROUP_SIZE} runners. ${dropList(extras)} will be removed from this order, with everything typed for ${extras.length === 1 ? "that runner" : "them"}. Runner 1 and Runner 2 stay.`,
           confirmLabel: "Switch to Couple",
-          cancelLabel: "Keep All Runners",
+          ...prompt,
         });
         if (!agreed) return;
       }
-      moveTo(asCouple(participants), categoryId);
+      moveTo(asCouple, categoryId);
       return;
     }
 
     if (isCouple(categoryOf(participants[0]))) {
       // Back to solo. Runner 2 appeared with the couple, so an untouched one
       // leaves with it; one with anything typed stays, in the same category.
-      const kept = participants.filter((runner, i) => i === 0 || !isUntouched(runner, participants[0]));
-      moveTo(kept, categoryId);
+      moveTo(
+        (runners) => runners.filter((runner, i) => i === 0 || !isUntouched(runner, runners[0])),
+        categoryId,
+      );
       return;
     }
 
-    moveTo(participants, categoryId, index);
+    moveTo((runners) => runners, categoryId, participants[index].id);
   };
 
   const handleAddOnsChange = (index: number, picks: AddOnPick[]) => {
@@ -342,12 +352,14 @@ export function useRunners({
       const room = ceiling - prev.length;
       const adding = Math.min(Math.max(1, count), room);
       if (adding < 1) return prev;
+      const maxId = Math.max(0, ...prev.map((p) => Number(p.id) || 0));
+      const firstId = Math.max(Date.now(), maxId + 1);
 
       return [
         ...prev,
         ...Array.from({ length: adding }, (_unused, offset) =>
           blankRunner({
-            id: Date.now() + offset,
+            id: firstId + offset,
             index: prev.length + offset,
             // Never copied from runner 1: the category sets the price, the bib
             // and the singlet, and a family's runners often run different
@@ -365,11 +377,9 @@ export function useRunners({
   };
 
   const removeParticipant = (index: number) => {
-    if (participants.length > 1) {
-      // Anyone sharing the removed runner's address moves back to Runner 1
-      // rather than being left pointing at nobody — see RunnerAddressFields.
-      setParticipants(withoutRunner(participants, index));
-    }
+    // Anyone sharing the removed runner's address moves back to Runner 1
+    // rather than being left pointing at nobody — see RunnerAddressFields.
+    setParticipants((prev) => (prev.length > 1 ? withoutRunner(prev, index) : prev));
   };
 
   return {

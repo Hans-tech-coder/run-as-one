@@ -140,6 +140,8 @@ export async function promoTermsFromInput(
   organizerId: string,
   /** The promotion being edited, or undefined when creating one. */
   current?: PromoCurrent,
+  /** Vouchers: each code is one runner, whatever `usageLimit` was posted. */
+  { singleUse = false }: { singleUse?: boolean } = {},
 ): Promise<PromoData | { problem: PromoInputError }> {
   const type = asDiscountType(input.discountType);
   if (!type) {
@@ -179,13 +181,22 @@ export async function promoTermsFromInput(
       return problem('Say how many runners must register at full price.', 'buyQuantity');
     }
     if (!get) return problem('Say how many runners go free.', 'getQuantity');
+    const refused = await coupleOnlyProblem(type, scopedEventId, []);
+    if (refused) return refused;
   }
 
   let categoryPrices: PromoCategoryPrice[] = [];
   if (type === DISCOUNT_TYPES.CATEGORY_PRICE) {
+    const refused = singleUse ? await coupleOnlyProblem(type, scopedEventId, []) : null;
+    if (refused) return refused;
     const priced = await categoryPricesFromInput(input, scopedEventId, current?.id);
     if ('problem' in priced) return priced;
     categoryPrices = priced.categoryPrices;
+    if (singleUse) {
+      const ids = categoryPrices.map(entry => entry.categoryId);
+      const refusedIds = await coupleOnlyProblem(type, scopedEventId, ids);
+      if (refusedIds) return refusedIds;
+    }
   }
 
   let discountValue = 0;
@@ -207,6 +218,16 @@ export async function promoTermsFromInput(
     const limit = runnerLimitFromInput(input.usageLimit, current);
     if ('problem' in limit) return limit;
     usageLimit = limit.usageLimit;
+
+    if (type === DISCOUNT_TYPES.FREE_ENTRY || singleUse || usageLimit === 1) {
+      const refused = await coupleOnlyProblem(type, scopedEventId, categoryIds);
+      if (refused) return refused;
+    }
+  }
+
+  if (type === DISCOUNT_TYPES.PACER) {
+    const refused = await coupleOnlyProblem(type, scopedEventId, []);
+    if (refused) return refused;
   }
 
   const from = startOfManilaDay(input.validFrom);
@@ -249,6 +270,43 @@ export async function promoTermsFromInput(
     categoryPrices,
     categoryIds,
   };
+}
+
+/**
+ * Why a promotion for one runner, or a group deal, cannot target couples and
+ * nothing else, or null: no order could ever use it. No ids means every
+ * category of the event; an organizer-wide promotion reaches races that are
+ * not written yet, so it is not judged.
+ */
+async function coupleOnlyProblem(
+  type: string,
+  eventId: string | null,
+  categoryIds: readonly string[],
+): Promise<{ problem: PromoInputError } | null> {
+  if (!eventId) return null;
+  const targets = await prisma.category.findMany({
+    where: { eventId, ...(categoryIds.length > 0 ? { id: { in: [...categoryIds] } } : {}) },
+    select: { id: true, groupSize: true },
+    orderBy: CATEGORY_ORDER,
+  });
+  if (targets.length === 0 || !targets.every(isCouple)) return null;
+
+  if (type === DISCOUNT_TYPES.BUY_X_GET_Y) {
+    return problem(
+      'Every category of this event is a couple category, and a couple is always two runners, so a group deal could never apply.',
+      'eventId',
+    );
+  }
+  if (type === DISCOUNT_TYPES.CATEGORY_PRICE) {
+    return problem(
+      'A single-use voucher covers one runner, so a couple could never use it. Price a solo category, or use a shared code instead.',
+      categoryPriceField(targets[0].id),
+    );
+  }
+  return problem(
+    'This promotion covers one runner, so a couple could never use it. Choose a category that is not a couple.',
+    'categoryIds',
+  );
 }
 
 /**

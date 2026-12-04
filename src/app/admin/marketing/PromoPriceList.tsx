@@ -27,6 +27,7 @@ export type PromoCategoryOption = {
  *
  * A couple category is priced here as the couple pays it, for both runners
  * (lib/category-group.ts); its seats stay counted in runners, like every cap.
+ * Vouchers leave it disabled: one is for one runner, and a couple is two.
  */
 export default function PromoPriceList({
   hasEvent,
@@ -75,8 +76,9 @@ export default function PromoPriceList({
           {categories.map(category => {
             const field = categoryPriceField(category.id);
             const seatField = categorySeatsField(category.id);
-            const typed = prices[category.id] ?? '';
             const couple = isCouple(category);
+            const unusable = couple && !showLimits && !automatic;
+            const typed = unusable ? '' : prices[category.id] ?? '';
             return (
               <div
                 key={category.id}
@@ -134,6 +136,8 @@ export default function PromoPriceList({
                       inputMode="decimal"
                       className="form-input w-32 shrink-0 max-sm:w-full"
                       placeholder="Keep price"
+                      disabled={unusable}
+                      aria-describedby={unusable ? `promo-price-${category.id}-hint` : undefined}
                       aria-invalid={errorFor(field) ? true : undefined}
                       value={typed}
                       onChange={e => onPrice(category.id, e.target.value)}
@@ -177,6 +181,11 @@ export default function PromoPriceList({
                     </>
                   )}
                 </div>
+                {unusable && (
+                  <p id={`promo-price-${category.id}-hint`} className="m-0 mt-1 text-xs text-secondary">
+                    A voucher covers one runner, so a couple cannot use it.
+                  </p>
+                )}
                 {/* The seats already taken, so an organizer
                     editing a live promotion can see what raising
                     or lowering the cap would mean. Silent until
@@ -201,7 +210,7 @@ export default function PromoPriceList({
             {showLimits
               ? ' The second box is how many runners may take that price — leave it blank for no limit. It counts runners, not orders, so a group of three takes three.'
               : ''}
-            {categories.some(isCouple)
+            {categories.some(isCouple) && (showLimits || automatic)
               ? ` A couple category takes the couple price, for both runners.${
                   showLimits ? ' Its second box counts runner seats, two per couple, so it has to be even.' : ''
                 }`

@@ -4,12 +4,13 @@ import {
   DISCOUNT_TYPES,
   PromoTerms,
   asDiscountType,
+  categoryPriceRemaining,
   categoryPricesOf,
   describePromo,
   promoConditions,
   promoStatus,
 } from '@/lib/discount';
-import { unitPrice } from '@/lib/category-group';
+import { groupSizeOf, isCouple, unitPrice } from '@/lib/category-group';
 import { formatPesos } from '@/lib/money';
 
 /**
@@ -46,7 +47,16 @@ export default function PromoHighlights({
   // organizer. Filtered through `promoStatus` rather than re-expressed here,
   // because half of that rule copied into a `where` clause is how a badge
   // starts advertising a discount the checkout will refuse.
-  const live = promos.filter(promo => promoStatus(promo) === 'ACTIVE');
+  //
+  // Nor one no order here could claim: a price list with nothing left on it,
+  // or a group deal on a race that is all couples, which never take one.
+  const couplesOnly = categories.length > 0 && categories.every(isCouple);
+  const live = promos.filter(promo => {
+    if (promoStatus(promo) !== 'ACTIVE') return false;
+    const type = asDiscountType(promo.discountType);
+    if (type === DISCOUNT_TYPES.CATEGORY_PRICE) return repricedBy(promo, categories).length > 0;
+    return !(type === DISCOUNT_TYPES.BUY_X_GET_Y && couplesOnly);
+  });
   if (live.length === 0) return null;
 
   return (
@@ -64,7 +74,13 @@ export default function PromoHighlights({
             <li key={promo.code} className="flex flex-col gap-1">
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <strong className="font-semibold text-[var(--status-success)]">
-                  {describePromo(promo)}
+                  {describePromo({
+                    ...promo,
+                    // The options named below, so the count cannot say more.
+                    categoryPrices: categoryPricesOf(promo).filter(price =>
+                      repriced.some(entry => entry.id === price.categoryId),
+                    ),
+                  })}
                 </strong>
                 <span className="text-sm text-site-muted">{promo.code}</span>
               </span>
@@ -117,7 +133,8 @@ export default function PromoHighlights({
  * show ₱1,200 is worse than showing nothing. The two are separate functions
  * because they answer different questions — this one is "what does this
  * promotion say", that one is "what does this option cost" — but they must not
- * disagree about which prices count.
+ * disagree about which prices count. A price with too few seats left for one
+ * entry (a couple takes two or none) is dropped the same way.
  */
 function repricedBy(
   promo: PromoTerms,
@@ -125,17 +142,19 @@ function repricedBy(
 ): { id: string; name: string; listPrice: number; salePrice: number }[] {
   if (asDiscountType(promo.discountType) !== DISCOUNT_TYPES.CATEGORY_PRICE) return [];
 
-  const prices = new Map(categoryPricesOf(promo).map(entry => [entry.categoryId, entry.price]));
+  const prices = new Map(categoryPricesOf(promo).map(entry => [entry.categoryId, entry]));
 
   return categories.flatMap(category => {
-    const salePrice = prices.get(category.id);
-    if (salePrice === undefined || salePrice >= category.price) return [];
+    const entry = prices.get(category.id);
+    if (!entry || entry.price >= category.price) return [];
+    const remaining = categoryPriceRemaining(entry);
+    if (remaining !== null && remaining < groupSizeOf(category)) return [];
     return [
       {
         id: category.id,
         name: category.name,
         listPrice: unitPrice(category),
-        salePrice: unitPrice({ price: salePrice, groupSize: category.groupSize }),
+        salePrice: unitPrice({ price: entry.price, groupSize: category.groupSize }),
       },
     ];
   });

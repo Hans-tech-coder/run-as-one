@@ -5,6 +5,7 @@ import { recordAudit } from '@/lib/audit';
 import { takenSlotsByCategory } from '@/lib/registration-gate';
 import { eventPromotions } from '@/lib/promo-store';
 import { CATEGORY_ORDER } from '@/lib/category-order';
+import { GROUP_SIZE_LOCK_SELECT, groupSizeLocked } from '@/lib/category-group-lock';
 import { updateEvent } from './update-event';
 import { updateRegistrationControls } from './registration-controls';
 
@@ -26,10 +27,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       where: { id, organizerId: actor.orgId },
       include: {
         // Whether an option is in use, which is what locks its solo-or-couple
-        // choice: any runner row, or a promotion price (update-event.ts).
+        // choice, by the same rule the save asks (update-event.ts).
         categories: {
           orderBy: CATEGORY_ORDER,
-          include: { _count: { select: { runners: true, promoPrices: true } } },
+          include: GROUP_SIZE_LOCK_SELECT,
         },
         bankAccounts: { orderBy: { sortOrder: 'asc' } },
         // Only the count: the edit form locks the distances-or-packages choice
@@ -59,9 +60,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
     return NextResponse.json({
       ...event,
-      categories: event.categories.map(({ _count, ...category }) => ({
+      categories: event.categories.map(({ _count, bibMedalOption, ...category }) => ({
         ...category,
-        groupLocked: _count.runners + _count.promoPrices > 0,
+        groupLocked: groupSizeLocked({ _count, bibMedalOption }),
         slotsTaken: taken.get(category.id) ?? 0,
       })),
       promotions,

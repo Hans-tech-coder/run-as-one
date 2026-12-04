@@ -231,7 +231,11 @@ export function promoHandBackFor(
     }
     return { uses: runner.lastRunner ? 1 : 0, seat: runner.hasPromoPrice };
   }
-  if (limitCountsRunners(discountType)) return { uses: runner.share > 0 ? 1 : 0, seat: false };
+  if (limitCountsRunners(discountType)) {
+    // A couple's partner may hold a place with no share of the money, when the
+    // whole saving fell on the other runner (`runnersDiscounted`).
+    return { uses: runner.share > 0 || runner.hasPromoPrice ? 1 : 0, seat: false };
+  }
   return { uses: runner.lastRunner ? 1 : 0, seat: false };
 }
 

@@ -39,6 +39,7 @@ export default function PosterLightbox({
   category: {
     name: string;
     price: number;
+    groupSize?: number | null;
     imageUrl?: string | null;
     /** Every poster, in order, when there are several; wins over `imageUrl`. */
     imageUrls?: string[] | null;

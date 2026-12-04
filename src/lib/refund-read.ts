@@ -166,6 +166,8 @@ export async function refundGroup(client: Tx | typeof prisma, refundId: string) 
     include: { runner: true, event: { select: { organizerId: true, title: true } } },
     orderBy: { runner: { runnerNo: 'asc' } },
   });
+  // Moved to another status between the two reads.
+  if (refunds.length === 0) return null;
   return {
     refunds,
     registrationId: refund.registrationId,

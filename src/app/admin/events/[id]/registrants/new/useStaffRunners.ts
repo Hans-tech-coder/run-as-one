@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useAlert } from '@/components/ui/AlertProvider';
-import { COUPLE_GROUP_SIZE, isCouple } from '@/lib/category-group';
+import { coupleSwitchPrompt, isCouple } from '@/lib/category-group';
 import { validateRunner, type RunnerErrors, type RunnerField } from '@/app/events/[slug]/register/validation';
 import {
   asCouple,
@@ -45,15 +45,18 @@ export function useStaffRunners(event: StaffEvent, validatedEvent: Parameters<ty
 
   const changeCategory = async (index: number, categoryId: string) => {
     const target = event.categories.find(c => c.id === categoryId);
-    const extras = runners.length - COUPLE_GROUP_SIZE;
-    if (isCouple(target) && extras > 0) {
-      const agreed = await confirm({
-        variant: 'danger',
-        title: `Remove ${extras === 1 ? 'Runner 3' : `Runners 3 to ${runners.length}`}?`,
-        message: `${target?.name ?? 'This category'} is for exactly ${COUPLE_GROUP_SIZE} runners. ${droppedByCouple(runners)} will be removed from this order, with everything typed for ${extras === 1 ? 'that runner' : 'them'}. Runner 1 and Runner 2 stay.`,
-        confirmLabel: 'Switch to Couple',
-        cancelLabel: 'Keep All Runners',
-      });
+    const prompt = isCouple(target)
+      ? coupleSwitchPrompt({
+          name: target?.name ?? 'This category',
+          index,
+          runnerCount: runners.length,
+          alreadyCouple: couple !== null,
+          secondHasCategory: Boolean(runners[1]?.categoryId),
+          dropped: droppedByCouple(runners),
+        })
+      : null;
+    if (prompt) {
+      const agreed = await confirm({ variant: 'danger', confirmLabel: 'Switch to Couple', ...prompt });
       if (!agreed) return;
     }
     const next = withCategoryPicked(runners, index, categoryId, event);

@@ -1,6 +1,7 @@
 import {
   coupleChangeError,
   coupleOf,
+  coupleSwitchPrompt,
   entriesLeftLabel,
   isCouple,
   partedCoupleError,
@@ -147,6 +148,37 @@ check('fixed never below zero', applyPromo(promo({ discountType: DISCOUNT_TYPES.
 check('a short line moves to its partner', fixedShares(1_000, [300, 900]), [300, 700]);
 check('and back', fixedShares(1_000, [900, 300]), [700, 300]);
 check('odd split', fixedShares(101, [900, 900]), [51, 50]);
+{
+  // ₱1,499 a couple: each half is an odd number of centavos at 25%.
+  const oddRunners = [{ ...COUPLE, price: 74_950 }, { ...COUPLE, price: 74_950 }];
+  const oddPair: OrderBasis = {
+    runnerPrices: [74_950, 74_950],
+    runnerCategories: runnerCategories([{ categoryId: 'c10', singletSize: '' }, { categoryId: 'c10', singletSize: '' }], oddRunners),
+    subtotal: 149_900,
+  };
+  const quarter = promo({ discountValue: 25 });
+  check('25% off a couple is 25% of the couple price', applyPromo(quarter, oddPair)?.amount, 37_475);
+  check('its odd centavo is Runner 1’s', applyPromo(quarter, oddPair)?.salePriceByRunner, [56_212, 56_213]);
+  check('100% off a couple is free', applyPromo(promo({ discountValue: 100 }), oddPair)?.amount, 149_900);
+  check('25% of solo runners, unchanged', applyPromo(quarter, { ...two, runnerPrices: [74_950, 74_950], subtotal: 149_900 })?.amount, 37_474);
+
+  // One centavo off lands on Runner 1 alone, and still uses two places.
+  const centavo = promo({ discountType: DISCOUNT_TYPES.FIXED, discountValue: 1, usageLimit: 2 });
+  check('a saving on one partner counts both', runnersDiscounted(centavo, pair), 2);
+  check('and both lines carry a price, so release hands two back', applyPromo(centavo, pair)?.salePriceByRunner, [89_999, 90_000]);
+  check('no saving counts nobody', runnersDiscounted(promo({ discountValue: 0 }), pair), 0);
+}
+
+// --- Picking a couple on a card ---
+{
+  const ask = { name: '10K COUPLE', index: 0, runnerCount: 1, alreadyCouple: false, secondHasCategory: false, dropped: '' };
+  check('one runner is not asked', coupleSwitchPrompt(ask), null);
+  check('nor Runner 1 with an empty Runner 2', coupleSwitchPrompt({ ...ask, runnerCount: 2 }), null);
+  check('Runner 2 picking it is asked', coupleSwitchPrompt({ ...ask, index: 1, runnerCount: 2 })?.title, 'Switch Both Runners?');
+  check('so is Runner 1 over a chosen Runner 2', coupleSwitchPrompt({ ...ask, runnerCount: 2, secondHasCategory: true })?.title, 'Switch Both Runners?');
+  check('a third runner is named', coupleSwitchPrompt({ ...ask, runnerCount: 3 })?.title, 'Remove Runner 3?');
+  check('couple to couple is not asked', coupleSwitchPrompt({ ...ask, index: 1, runnerCount: 2, alreadyCouple: true }), null);
+}
 
 for (const type of [DISCOUNT_TYPES.PERCENTAGE, DISCOUNT_TYPES.FIXED]) {
   const voucher = promo({ discountType: type, usageLimit: 1 });

@@ -44,7 +44,9 @@ export async function POST(request: Request) {
     // and the runner-facing code lookup skips it entirely.
     const isAutomatic = body.automatic === true;
 
-    const terms = await promoTermsFromInput(body, actor.orgId);
+    const terms = await promoTermsFromInput(body, actor.orgId, undefined, {
+      singleUse: !isAutomatic && wholeNumber(batchCount) !== null,
+    });
     if ('problem' in terms) {
       return NextResponse.json(terms.problem, { status: 400 });
     }

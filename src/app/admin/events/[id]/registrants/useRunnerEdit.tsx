@@ -61,7 +61,13 @@ export function useRunnerEdit({
       onClose={close}
       onSaved={saved =>
         setRunners(current =>
-          current.map(r => (r.id === saved.id ? mergeSavedRunner(r, saved, raceDay) : r)),
+          current.map(r => {
+            if (r.id === saved.id) return mergeSavedRunner(r, saved, raceDay);
+            // The other half of a couple names this runner on its own row.
+            return r.couplePartnerId === saved.id
+              ? { ...r, couplePartner: `${saved.firstName} ${saved.lastName}` }
+              : r;
+          }),
         )
       }
     />

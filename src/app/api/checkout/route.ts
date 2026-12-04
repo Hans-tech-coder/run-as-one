@@ -353,7 +353,7 @@ export async function POST(request: Request) {
         }),
         coupleName:
           coupleOf<(typeof event.categories)[number]>(
-            participants.map((p: any) => event.categories.find(c => c.id === p.categoryId)),
+            participants.map((p: { categoryId?: string }) => event.categories.find(c => c.id === p.categoryId)),
           )?.name ?? null,
         // Each runner's add-ons as their own lines, never folded into a
         // discounted goods line: no promotion touches them (D5).

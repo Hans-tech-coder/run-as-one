@@ -669,8 +669,8 @@ export function runnersLeft(promo: Pick<PromoTerms, 'usageLimit' | 'usageCount'>
  *    100% rather than off its unused `discountValue`.
  *
  * A couple (lib/couple-promo.ts) is both runners or neither: with fewer places
- * left than runners nobody is discounted, and a FIXED amount comes off the two
- * together, once.
+ * left than runners nobody is discounted, and the amount or percentage comes off
+ * the couple price once, split across the two.
  *
  * **Most expensive first** is the opposite of `BUY_X_GET_Y`'s cheapest-first,
  * and on purpose: a free runner is a gift an organizer defends by giving away
@@ -703,10 +703,16 @@ export function perRunnerSavings(promo: PromoTerms, order: OrderBasis): number[]
     .sort((a, b) => (a.entry === b.entry ? a.index - b.index : b.entry - a.entry))
     .slice(0, left === null ? undefined : left);
 
-  if (couple && type === DISCOUNT_TYPES.FIXED) {
+  if (couple && (type === DISCOUNT_TYPES.FIXED || type === DISCOUNT_TYPES.PERCENTAGE)) {
     // In runner order, so the odd centavo is the first runner's.
     const pair = [...chosen].sort((a, b) => a.index - b.index);
-    const shares = fixedShares(value, pair.map(({ entry }) => entry));
+    const entries = pair.map(({ entry }) => entry);
+    const pairTotal = entries.reduce((sum, entry) => sum + entry, 0);
+    const totalOff =
+      type === DISCOUNT_TYPES.FIXED
+        ? value
+        : Math.floor((pairTotal * Math.min(value, MAX_PERCENT_OFF)) / 100);
+    const shares = fixedShares(totalOff, entries);
     pair.forEach(({ index }, i) => {
       savings[index] = shares[i];
     });
@@ -725,9 +731,11 @@ export function perRunnerSavings(promo: PromoTerms, order: OrderBasis): number[]
 /**
  * How many runners on this order a per-runner promotion discounts: what the
  * checkout adds to `usageCount` for these kinds. Zero for every other kind.
+ * A couple is both runners or neither, even when the whole saving sits on one.
  */
 export function runnersDiscounted(promo: PromoTerms, order: OrderBasis): number {
-  return perRunnerSavings(promo, order).filter(saving => saving > 0).length;
+  const discounted = perRunnerSavings(promo, order).filter(saving => saving > 0).length;
+  return discounted > 0 && isCoupleOrder(order) ? order.runnerPrices.length : discounted;
 }
 
 /**
@@ -958,6 +966,10 @@ export function applyPromo(
       : pricedIn
         ? perRunnerSavings(promo, order)
         : [];
+  // A couple uses two places (`runnersDiscounted`), so both lines carry a price
+  // even when one saves nothing: expiry and refunds hand places back off them.
+  const bothOfCouple =
+    limitCountsRunners(type) && isCoupleOrder(order) && savings.some(saving => saving > 0);
 
   return {
     code: promo.code,
@@ -978,7 +990,7 @@ export function applyPromo(
           // comes off the entry line, which also holds the runner's shirt
           // upcharge, so a discount bigger than the category price itself
           // floors this at zero rather than going negative.
-          savings[index] > 0 ? Math.max(0, runner.listPrice - savings[index]) : null,
+          savings[index] > 0 || bothOfCouple ? Math.max(0, runner.listPrice - savings[index]) : null,
         )
       : order.runnerCategories.map(() => null),
     combined: null,

@@ -35,7 +35,7 @@ import {
   readCategoryGroups,
   type CategoryGroupFault,
 } from '@/lib/category-group';
-import { PACER_DISCOUNT_TYPE } from '@/lib/pacer';
+import { GROUP_SIZE_LOCK_SELECT, groupSizeLocked } from '@/lib/category-group-lock';
 import { syncBibMedalOption } from '../bib-medal-save';
 
 /**
@@ -345,29 +345,18 @@ export async function updateEvent(request: Request, { params }: { params: Promis
         if ((await prisma.registration.count({ where: { eventId: id } })) > 0) return null;
       }
 
-      // Solo or couple is fixed once anyone is in the category: a runner who
-      // paid solo did not enter half of a couple. Any runner row counts, a
-      // cancelled or removed one too, and so does a promotion price, which is
-      // stored per runner. The same event lock as the format above: an order
+      // Solo or couple is fixed once anything is tied to the category
+      // (lib/category-group-lock.ts). The same event lock as the format above: an order
       // in flight lands first and is counted, and one that starts after
       // re-reads the size under its own lock (`reserveSlots`).
       if (regrouped.length > 0) {
         await prisma.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${id} FOR UPDATE`;
         for (const { id: categoryId, name, index } of regrouped) {
-          const { _count } = await prisma.category.findUniqueOrThrow({
+          const row = await prisma.category.findUniqueOrThrow({
             where: { id: categoryId },
-            select: {
-              _count: {
-                select: {
-                  runners: true,
-                  promoPrices: true,
-                  // A pacer code is one free entry, which a couple could never use.
-                  promoScopes: { where: { promo: { discountType: PACER_DISCOUNT_TYPE } } },
-                },
-              },
-            },
+            select: GROUP_SIZE_LOCK_SELECT,
           });
-          if (_count.runners + _count.promoPrices + _count.promoScopes > 0) {
+          if (groupSizeLocked(row)) {
             throw new GroupSizeLockedError({ index, field: 'groupSize', message: groupSizeLockedError(name) });
           }
         }
