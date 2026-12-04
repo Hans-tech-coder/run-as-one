@@ -710,7 +710,7 @@ export default function RegistrationWizardClient({
                 <strong>{event.title}</strong>.
               </p>
               <p className="text-sm text-secondary mb-8 max-w-md mx-auto">
-                Your registration confirmation and simulated e-receipt have been
+                Your registration confirmation and e-receipt have been
                 sent to{" "}
                 <span className="text-white">
                   {registration?.customerEmail || participants[0].email}
