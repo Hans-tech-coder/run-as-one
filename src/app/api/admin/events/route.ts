@@ -223,6 +223,10 @@ export async function POST(request: Request) {
           ...switchSettings.values,
           publishAt,
           resultsOnly,
+          // One runner, several categories (lib/multi-category.ts). Only a
+          // strict `true` turns it on, as resultsOnly; a results-only race
+          // takes no sign-ups, so it never has it.
+          multiCategory: !resultsOnly && data.multiCategory === true,
           // The tenant, never the person: an event belongs to the organizer
           // whoever on its team created it, and the trail below names them.
           organizerId: actor.orgId,

@@ -104,6 +104,8 @@ export default function RunnerCard({
   event: React.ComponentProps<typeof CategoryPicker>["event"] & {
     /** Race day, which decides whether a runner owes guardian consent. */
     date: string;
+    /** One runner may take several categories (lib/multi-category.ts). */
+    multiCategory?: boolean;
     sizeChartImageUrl?: string | null;
   };
   index: number;
@@ -198,6 +200,11 @@ export default function RunnerCard({
           error={errorFor(index, "categoryId")}
           event={event}
           selectedId={runner.categoryId}
+          // One runner, several categories (lib/multi-category.ts): every
+          // row on the order is this runner in one of them.
+          selectedIds={
+            event.multiCategory ? runners.map(r => r.categoryId).filter(Boolean) : undefined
+          }
           salePrices={salePrices}
           onSelect={categoryId =>
             onCategoryChange(index, categoryId)

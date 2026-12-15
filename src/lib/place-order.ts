@@ -62,6 +62,8 @@ export type PlaceOrderInput = {
   event: {
     id: string;
     date: unknown;
+    /** One runner, several categories (lib/multi-category.ts): the duplicate check goes per category. */
+    multiCategory: boolean;
     categories: Parameters<typeof reserveSlots>[1] & Parameters<typeof storedShirtSize>[1];
   };
   orderRef: string;
@@ -112,7 +114,7 @@ export async function placeOrder(tx: Prisma.TransactionClient, input: PlaceOrder
   // 2–3. An abandoned QRPh order does not count as registered, so retrying
   // after walking away still works.
   await lockEventForRegistration(tx, event.id);
-  await assertRunnersNotRegistered(tx, event.id, participants);
+  await assertRunnersNotRegistered(tx, event.id, participants, { perCategory: event.multiCategory });
   // 4–5.
   await reserveSlots(tx, event.categories, participants);
   await reserveAddOnStock(tx, addOnLines.flat());

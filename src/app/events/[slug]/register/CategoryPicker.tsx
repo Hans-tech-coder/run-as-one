@@ -46,6 +46,10 @@ import FieldError from '@/components/ui/FieldError';
  * with a line saying why, rather than "Select Category" over a choice of one.
  * The row stays visible — the runner still needs to see what they are paying
  * for and how much.
+ *
+ * `selectedIds` turns it into a pick-several list (checkboxes) for an event
+ * where one runner takes several categories (lib/multi-category.ts, the
+ * Declutter Run); `onSelect` then toggles the option it names.
  */
 export default function CategoryPicker({
   event,
@@ -54,9 +58,12 @@ export default function CategoryPicker({
   salePrices,
   id,
   error,
+  selectedIds,
 }: {
   event: { eventType?: unknown; categories: any[] };
   selectedId: string;
+  /** Several picked (a multi-category event): every ticked option's id. */
+  selectedIds?: string[];
   onSelect: (categoryId: string) => void;
   /**
    * The options an automatic promotion has repriced, keyed by category, from
@@ -72,6 +79,9 @@ export default function CategoryPicker({
   error?: string;
 }) {
   const packages = sellsPackages(event);
+  const multiple = selectedIds !== undefined;
+  const picked = (categoryId: string) =>
+    multiple ? selectedIds.includes(categoryId) : selectedId === categoryId;
   const [posterFor, setPosterFor] = useState<any | null>(null);
   // The wizards render one picker per runner. Without a unique group name every
   // runner's radios would be one native group, so picking for the second runner
@@ -83,11 +93,13 @@ export default function CategoryPicker({
   // heading stops asking the runner to select and says why it is ticked.
   const openOptions = event.categories.filter((cat: any) => !cat.isFull);
   const noChoice =
-    openOptions.length === 1 && openOptions[0].id === selectedId;
+    !multiple && openOptions.length === 1 && openOptions[0].id === selectedId;
 
   const groupLabel = noChoice
     ? packages ? 'Your Package' : 'Your Category'
-    : packages ? 'Select Package' : 'Select Category';
+    : multiple
+      ? packages ? 'Select Packages' : 'Select Categories'
+      : packages ? 'Select Package' : 'Select Category';
   const errorId = id ? `${id}-error` : `${groupName}-error`;
 
   return (
@@ -105,6 +117,12 @@ export default function CategoryPicker({
           {groupLabel}
         </h4>
 
+        {multiple && (
+          <p className="-mt-1 mb-3 text-sm text-secondary">
+            {`Pick as many as you like. Each ${packages ? 'package' : 'category'} is priced on its own.`}
+          </p>
+        )}
+
         {noChoice && (
           <p className="-mt-1 mb-3 text-sm text-secondary">
             {`It's the only ${packages ? 'package' : 'category'} open for this race, so we've selected it for you.`}
@@ -119,13 +137,13 @@ export default function CategoryPicker({
       </div>
 
       <div
-        role="radiogroup"
+        role={multiple ? 'group' : 'radiogroup'}
         aria-label={groupLabel}
         aria-invalid={error ? true : undefined}
         className="flex flex-col gap-3 mb-8"
       >
         {event.categories.map((cat: any) => {
-          const isSelected = selectedId === cat.id;
+          const isSelected = picked(cat.id);
           // Annotated by the register page from lib/registration-gate.ts. An
           // event with no caps sets neither, and every row behaves as before.
           const isFull = Boolean(cat.isFull);
@@ -177,7 +195,7 @@ export default function CategoryPicker({
                   }`}
                 >
                   <input
-                    type="radio"
+                    type={multiple ? 'checkbox' : 'radio'}
                     name={groupName}
                     className="sr-only peer"
                     checked={isSelected}
@@ -191,12 +209,12 @@ export default function CategoryPicker({
                       line of a name that wraps to two. */}
                   <span
                     aria-hidden="true"
-                    className={`[grid-area:radio] self-start justify-self-end sm:self-center w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent-orange peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-black ${
+                    className={`[grid-area:radio] self-start justify-self-end sm:self-center w-5 h-5 ${multiple ? 'rounded-[4px]' : 'rounded-full'} border-2 flex items-center justify-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent-orange peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-black ${
                       isSelected ? 'border-accent-orange' : 'border-white/30'
                     }`}
                   >
                     {isSelected && (
-                      <span className="w-2.5 h-2.5 rounded-full bg-accent-orange" />
+                      <span className={`w-2.5 h-2.5 ${multiple ? 'rounded-[2px]' : 'rounded-full'} bg-accent-orange`} />
                     )}
                   </span>
                   <span
@@ -287,7 +305,7 @@ export default function CategoryPicker({
       {posterFor && (
         <PosterLightbox
           category={posterFor}
-          isSelected={selectedId === posterFor.id}
+          isSelected={picked(posterFor.id)}
           isFull={Boolean(posterFor.isFull)}
           sale={salePrices?.get(posterFor.id)}
           onSelect={() => onSelect(posterFor.id)}

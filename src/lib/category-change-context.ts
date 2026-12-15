@@ -82,6 +82,9 @@ export async function readRunnerContext(client: Prisma.TransactionClient | typeo
               organizerId: true,
               date: true,
               resultsOnly: true,
+              // One runner, several categories: a move never lands on one the
+              // person holds (assertCategoryNotHeld, lib/multi-category.ts MC2).
+              multiCategory: true,
               categoryChangeUntil: true,
               categoryChangeFee: true,
               downgradeRefundPolicy: true,

@@ -15,7 +15,9 @@
  *    an order that is exactly its two runners (lib/category-group.ts); then
  *    every runner's
  *    first and last name, as text with something in it (the forms require
- *    both, a direct post does not have to);
+ *    both, a direct post does not have to); on a multi-category event, an
+ *    order that repeats a person is that person only, no category twice
+ *    (lib/multi-category.ts);
  * 4. a guardian for every runner 12 or under on race day (lib/minor-consent.ts);
  * 5. every runner's home address (lib/runner-address.ts);
  * 6. the race already held → 409;
@@ -31,6 +33,7 @@
  */
 
 import { participantGroupError } from './category-group';
+import { participantMultiCategoryError } from './multi-category';
 import { isPublished } from './event-visibility';
 import { hasFinished } from './event-schedule';
 import { participantGuardianError } from './minor-consent';
@@ -52,6 +55,7 @@ export type GatedEvent = Parameters<typeof isPublished>[0] &
   Parameters<typeof pauseNote>[0] & {
     resultsOnly: boolean;
     registrationPaused: boolean;
+    multiCategory: boolean;
     date: unknown;
     categories: { id: string; name: string; groupSize: number }[];
   };
@@ -77,6 +81,10 @@ export function checkoutGateRefusal(
 
   const nameProblem = participantNameError(participants);
   if (nameProblem) return { error: nameProblem, status: 400 };
+
+  // After the names, since "the same person" is read off them.
+  const multiProblem = participantMultiCategoryError(participants, event.multiCategory, event.categories);
+  if (multiProblem) return { error: multiProblem, status: 400 };
 
   // Only now, because the age is taken on this event's date.
   const guardianProblem = participantGuardianError(participants, event.date);

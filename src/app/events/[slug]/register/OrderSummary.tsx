@@ -37,6 +37,7 @@ export default function OrderSummary({
   priceNotice = null,
   onDismissPriceNotice,
   children,
+  multiCategory = false,
 }: {
   categories: { id: string; name: string; price: number; groupSize: number }[];
   participants: { id: number | string; categoryId: string }[];
@@ -64,6 +65,11 @@ export default function OrderSummary({
   onDismissPriceNotice?: () => void;
   /** A note under the total, such as how the order is paid. */
   children?: React.ReactNode;
+  /**
+   * One runner in several categories (lib/multi-category.ts): each line is a
+   * category of the same person, so it is named by the category, not "Runner n".
+   */
+  multiCategory?: boolean;
 }) {
   const parts = discountParts(discount);
   const freeRunners = new Set(parts.flatMap((part) => part.freeRunners));
@@ -106,7 +112,7 @@ export default function OrderSummary({
             <div key={p.id} className="flex justify-between items-start gap-3 text-sm">
               <div className="min-w-0">
                 <div className="text-white flex items-center gap-2">
-                  Runner {idx + 1}
+                  {multiCategory ? (cat ? cat.name : "No category yet") : `Runner ${idx + 1}`}
                   {/* Which person the group deal made free, on their own row,
                       so the deduction below lands on someone visible. */}
                   {freeRunners.has(idx) && (
@@ -115,9 +121,11 @@ export default function OrderSummary({
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-secondary truncate">
-                  {cat ? cat.name : "No category yet"}
-                </div>
+                {!multiCategory && (
+                  <div className="text-xs text-secondary truncate">
+                    {cat ? cat.name : "No category yet"}
+                  </div>
+                )}
               </div>
               <div className="text-right whitespace-nowrap">
                 <div className="font-semibold text-white">

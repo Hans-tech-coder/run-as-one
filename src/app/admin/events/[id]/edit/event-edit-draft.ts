@@ -188,6 +188,7 @@ export function editStateFromEvent(data: EventResponse): {
       registrationClosed: Boolean(data.registrationClosedAt),
       photoAlbums: cleanPhotoAlbums(data.photoAlbums),
       timedResults: typeof data.timedResults === 'boolean' ? data.timedResults : null,
+      multiCategory: data.multiCategory === true,
     },
 
     // Null on the row means the race was open from the moment it was

@@ -21,6 +21,13 @@ import { droppedAddOnsNotice } from "./useAddOnTotals";
  * copies of it, and a rule about who may be on an order (a couple is exactly
  * two) cannot be kept in two places. What stays in each wizard is what the
  * list is for: pricing it, checking it and sending it.
+ *
+ * **On a multi-category event** (lib/multi-category.ts) the list is one runner
+ * in several categories: one row per category picked, every row the same
+ * person. The wizard shows Runner 1's card only; a field typed there is written
+ * to every row, and a category picked toggles a row (`toggleCategory`). So
+ * pricing, checking and sending the list need nothing new: each row is one
+ * category at its own price, as the checkout expects.
  */
 
 type RunnersEvent = {
@@ -31,6 +38,7 @@ type RunnersEvent = {
     groupSize: number;
   })[];
   addOns?: PublicAddOn[] | null;
+  multiCategory?: boolean;
 };
 
 type AddressPatch = Partial<
@@ -157,6 +165,10 @@ export function useRunners({
       : runners;
   });
 
+  const multi = event.multiCategory === true;
+  /** Which rows a person's edit writes to: this one, or every row (`multi`). */
+  const touches = (i: number, index: number) => multi || i === index;
+
   // Which add-ons a category change took off each runner, by runner id, until
   // that runner's add-ons are next touched.
   const [addOnNotices, setAddOnNotices] = useState<Record<number, string>>({});
@@ -183,7 +195,7 @@ export function useRunners({
     }
     setParticipants((prev) =>
       prev.map((p, i) => {
-        if (i !== index) return p;
+        if (!touches(i, index)) return p;
         // A shirt add-on picked before the race size takes that size too.
         return field === "singletSize"
           ? { ...p, ...patch, addOns: withRaceSizeFilled(p.addOns, event.addOns ?? [], value) }
@@ -195,14 +207,14 @@ export function useRunners({
   /** The Home Address block: four parts and the "same address as" choice. */
   const handleAddressChange = (index: number, patch: AddressPatch) => {
     setParticipants((prev) =>
-      prev.map((p, i) => (i === index ? { ...p, ...patch } : p)),
+      prev.map((p, i) => (touches(i, index) ? { ...p, ...patch } : p)),
     );
   };
 
   /** The Parent/Guardian Consent panel's answers — one of them is a boolean. */
   const handleGuardianChange = (index: number, patch: GuardianPatch) => {
     setParticipants((prev) =>
-      prev.map((p, i) => (i === index ? { ...p, ...patch } : p)),
+      prev.map((p, i) => (touches(i, index) ? { ...p, ...patch } : p)),
     );
   };
 
@@ -271,6 +283,10 @@ export function useRunners({
    * the rule the checkout refuses by).
    */
   const handleCategoryChange = async (index: number, categoryId: string) => {
+    if (multi) {
+      toggleCategory(categoryId);
+      return;
+    }
     const target = event.categories.find((c) => c.id === categoryId);
 
     if (isCouple(target)) {
@@ -305,6 +321,31 @@ export function useRunners({
     }
 
     moveTo((runners) => runners, categoryId, participants[index].id);
+  };
+
+  /**
+   * A multi-category pick: ticks or unticks one category. Rows are rebuilt in
+   * the order picked, each a copy of Runner 1 (the person) in its category; a
+   * row already there keeps its id, so React keeps its key. Add-ons stay on
+   * the first row only — they are the person's, not each category's. The last
+   * category unticked leaves the one row with nothing picked.
+   */
+  const toggleCategory = (categoryId: string) => {
+    setParticipants((prev) => {
+      const person = prev[0];
+      const picked = prev.map((p) => p.categoryId).filter(Boolean);
+      const next = picked.includes(categoryId)
+        ? picked.filter((id) => id !== categoryId)
+        : [...picked, categoryId];
+      if (next.length === 0) return [{ ...person, categoryId: "" }];
+      const freshId = Math.max(Date.now(), ...prev.map((p) => (Number(p.id) || 0) + 1));
+      return next.map((id, i) => ({
+        ...person,
+        id: i === 0 ? person.id : prev.find((p) => p.categoryId === id && p !== person)?.id ?? freshId + i,
+        categoryId: id,
+        addOns: i === 0 ? person.addOns : [],
+      }));
+    });
   };
 
   const handleAddOnsChange = (index: number, picks: AddOnPick[]) => {

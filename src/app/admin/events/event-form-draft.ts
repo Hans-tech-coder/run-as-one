@@ -50,6 +50,9 @@ export type EventFormDraft = {
   // The delivery switch deadline (LOGISTICS_CHANGE_PLAN.md L11), held and
   // posted like categoryChangeUntil; "" for 7 days before race day.
   logisticsChangeUntil: string;
+  // One runner may take several categories in one order (lib/multi-category.ts,
+  // the Declutter Run). Off for every ordinary race.
+  multiCategory: boolean;
 };
 
 /** An empty event, with the platform fee the form should start at. */
@@ -80,6 +83,7 @@ export function blankEventDraft(adminFee: number): EventFormDraft {
     downgradeRefundPolicy: DOWNGRADE_REFUND_POLICIES.NO_REFUND,
     categoryChangeUntil: '',
     logisticsChangeUntil: '',
+    multiCategory: false,
   };
 }
 

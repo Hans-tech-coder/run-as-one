@@ -324,7 +324,13 @@ export default function BankTransferWizardClient({
   // source feeds three things that must never disagree: the red state on each
   // control, the list the dialog reads out, and where the caret lands.
   const runnerErrors = useMemo(
-    () => validateRunners(participants, event),
+    () => validateRunners(
+        // Every row of a multi-category order is the same person (useRunners.ts),
+        // so Runner 1's answers are the order's; checking each copy would list
+        // the same gap once per category.
+        event.multiCategory ? participants.slice(0, 1) : participants,
+        event,
+      ),
     [participants, event],
   );
 
@@ -354,12 +360,16 @@ export default function BankTransferWizardClient({
       // already picked a category is never told to pick one.
       const summary = summarizeRunners(runnerErrors, event);
       const missing = summary.reduce((n, r) => n + r.labels.length, 0);
-      const manyRunners = participants.length > 1;
+      const manyRunners = participants.length > 1 && !event.multiCategory;
 
       // A form nobody has typed into yet needs the opposite copy. There is no
       // progress to reassure anyone about, and listing all nine gaps is only
       // the form read back to them — so point at the first step instead.
-      const untouched = nothingAnsweredYet(participants, runnerErrors, event);
+      const untouched = nothingAnsweredYet(
+        event.multiCategory ? participants.slice(0, 1) : participants,
+        runnerErrors,
+        event,
+      );
       const choice = sellsPackages(event) ? "package" : "category";
 
       await alert({
@@ -722,6 +732,7 @@ export default function BankTransferWizardClient({
             <OrderSummary
               categories={event.categories}
               participants={participants}
+              multiCategory={event.multiCategory === true}
               discount={discount}
               sizeUpcharge={sizeUpcharge}
               addOnLines={addOnSummaryLines}
@@ -804,12 +815,16 @@ export default function BankTransferWizardClient({
                 <p className="text-secondary text-base sm:text-lg mb-6 sm:mb-8">
                   {pricing.coupleOrder
                     ? "This entry is for one couple. Fill out the details for both runners. To register anyone else, start another order."
+                    : event.multiCategory
+                    ? `Pick every ${sellsPackages(event) ? "package" : "category"} you want and fill out your details once. This registration is for one runner; to register anyone else, start another registration.`
                     : sellsPackages(event)
                     ? "Select a registration package and fill out the details for each runner. You can add multiple runners in one transaction."
                     : "Select a distance category and fill out the details for each runner. You can add multiple runners in one transaction."}
                 </p>
 
-                {participants.map((p, idx) => (
+                {/* A multi-category event shows Runner 1 only: every row is
+                    that runner in one category (useRunners.ts). */}
+                {(event.multiCategory ? participants.slice(0, 1) : participants).map((p, idx) => (
                   <RunnerCard
                     key={p.id}
                     event={event}
@@ -837,11 +852,13 @@ export default function BankTransferWizardClient({
                   />
                 ))}
 
-                <AddRunnerSection
-                  runners={participants.length}
-                  pricing={pricing}
-                  onAdd={(count) => addParticipants(count, pricing)}
-                />
+                {!event.multiCategory && (
+                  <AddRunnerSection
+                    runners={participants.length}
+                    pricing={pricing}
+                    onAdd={(count) => addParticipants(count, pricing)}
+                  />
+                )}
 
                 <div className="form-actions mt-10 flex justify-end">
                   <button

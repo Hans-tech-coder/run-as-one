@@ -13,7 +13,7 @@ import {
 import { DOWNGRADES_ON_HOLD, DOWNGRADE_ON_HOLD_COPY } from '@/lib/category-change-settings';
 import { changeHeldUntil, changeHoldUntil, holdLapsed, paymentChoicesForOrder, paymentMethodForChoice } from '@/lib/category-change-hold';
 import { CategoryChangeRefused, eligibilityFor, quoteFor } from '@/lib/category-change-context';
-import { claimSeat, lockChange, lockRunner } from '@/lib/category-change-locks';
+import { assertCategoryNotHeld, claimSeat, lockChange, lockRunner } from '@/lib/category-change-locks';
 
 /**
  * **Every write to a category change, each in one transaction under the event
@@ -112,6 +112,7 @@ export async function createCategoryChange(actor: AuditActor, input: CreateChang
       );
     }
 
+    await assertCategoryNotHeld(tx, ctx, to);
     await claimSeat(tx, to);
 
     const holdUntil = awaiting ? changeHoldUntil(method, now, categoryChangeDeadline(ctx.event)) : null;

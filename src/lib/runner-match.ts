@@ -23,15 +23,21 @@
  *   (`RunnerAlreadyRegisteredError.runnerBody`); staff get the order refs.
  * - **M5 — nothing is rewritten.** A covered unpaid order keeps its status, so
  *   it reappears by itself if the covering bank transfer is rejected.
+ * - **M6 — per category on a multi-category event** (lib/multi-category.ts
+ *   MC2). There one person may hold several categories, so "already
+ *   registered" means the same person *in the same category*: the checkout
+ *   passes `perCategory` and the key gains the category id.
  */
 
 import type { Prisma } from '@prisma/client';
 import type db from '@/lib/db';
 import { awaitingVerificationWhere } from '@/lib/pending-expiry';
+import { runnerKey, type RunnerIdentity } from '@/lib/runner-key';
+
+// M1's key lives in runner-key.ts (client-safe); re-exported for the readers here.
+export { runnerKey, type RunnerIdentity };
 
 type Client = Prisma.TransactionClient | typeof db;
-
-export type RunnerIdentity = { firstName: string; lastName: string; birthdate: string };
 
 /** Another live order the runner is already on. */
 export type LiveMatch = {
@@ -41,13 +47,10 @@ export type LiveMatch = {
   paymentMethod: string;
 };
 
-function normName(value: string): string {
-  return String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-}
 
-/** M1's key. Two runners with equal keys in one event are the same runner. */
-export function runnerKey(r: RunnerIdentity): string {
-  return `${normName(r.firstName)}|${normName(r.lastName)}|${r.birthdate.trim()}`;
+/** M6's key: the same runner in the same category. */
+function runnerCategoryKey(r: RunnerIdentity & { categoryId?: unknown }): string {
+  return `${runnerKey(r)}|${String(r.categoryId ?? '')}`;
 }
 
 /** M2 as a `Registration` where. */
@@ -65,11 +68,19 @@ export function liveOrderWhere(): Prisma.RegistrationWhereInput {
 export async function findLiveMatches(
   client: Client,
   eventId: string,
-  runners: RunnerIdentity[],
-  { excludeRegistrationId }: { excludeRegistrationId?: string } = {},
+  runners: (RunnerIdentity & { categoryId?: unknown })[],
+  {
+    excludeRegistrationId,
+    perCategory = false,
+  }: {
+    excludeRegistrationId?: string;
+    /** M6: key the result by runner and category (`runnerCategoryKey`). */
+    perCategory?: boolean;
+  } = {},
 ): Promise<Map<string, LiveMatch[]>> {
   const result = new Map<string, LiveMatch[]>();
-  const wanted = new Set(runners.map(runnerKey));
+  const keyOf = perCategory ? runnerCategoryKey : runnerKey;
+  const wanted = new Set(runners.map(keyOf));
   const birthdates = [...new Set(runners.map((r) => r.birthdate.trim()).filter(Boolean))];
   if (birthdates.length === 0) return result;
 
@@ -87,12 +98,13 @@ export async function findLiveMatches(
       firstName: true,
       lastName: true,
       birthdate: true,
+      categoryId: true,
       registration: { select: { id: true, orderRef: true, status: true, paymentMethod: true } },
     },
   });
 
   for (const row of rows) {
-    const key = runnerKey(row);
+    const key = keyOf(row);
     if (!wanted.has(key)) continue;
     const list = result.get(key) ?? [];
     if (!list.some((m) => m.registrationId === row.registration.id)) {
@@ -167,20 +179,24 @@ export class RunnerAlreadyRegisteredError extends Error {
 export async function assertRunnersNotRegistered(
   client: Client,
   eventId: string,
-  runners: RunnerIdentity[],
+  runners: (RunnerIdentity & { categoryId?: unknown })[],
+  /** M6, on a multi-category event (`Event.multiCategory`). */
+  { perCategory = false }: { perCategory?: boolean } = {},
 ): Promise<void> {
+  const keyOf = perCategory ? runnerCategoryKey : runnerKey;
   const runnerName = (r: RunnerIdentity) =>
     `${String(r.firstName ?? '').trim()} ${String(r.lastName ?? '').trim()}`.replace(/\s+/g, ' ').toUpperCase();
-  // The same person twice in one group is the same double entry (M3).
+  // The same person twice in one group is the same double entry (M3) — or,
+  // on a multi-category event, the same person in the same category (M6).
   const seen = new Set<string>();
   for (const runner of runners) {
-    const key = runnerKey(runner);
+    const key = keyOf(runner);
     if (seen.has(key)) throw new RunnerAlreadyRegisteredError(runnerName(runner), [], true);
     seen.add(key);
   }
-  const matches = await findLiveMatches(client, eventId, runners);
+  const matches = await findLiveMatches(client, eventId, runners, { perCategory });
   for (const runner of runners) {
-    const found = matches.get(runnerKey(runner));
+    const found = matches.get(keyOf(runner));
     if (found?.length) {
       throw new RunnerAlreadyRegisteredError(runnerName(runner), found.map((m) => m.orderRef));
     }

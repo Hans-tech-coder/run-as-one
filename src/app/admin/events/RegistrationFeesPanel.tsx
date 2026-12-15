@@ -4,6 +4,7 @@ import React from 'react';
 import ConsentWaiverField from './ConsentWaiverField';
 import RegistrationFormPicker from './RegistrationFormPicker';
 import CategoryChangeSettings from './CategoryChangeSettings';
+import MultiCategoryField from './MultiCategoryField';
 import type { EventFormDraft } from './event-form-draft';
 
 /**
@@ -15,6 +16,8 @@ import type { EventFormDraft } from './event-form-draft';
  * event goes public, so the two "when" questions are read together.
  * `adminFeeHint` is the line under the Admin Fee box, which only the create
  * form shows, because only there does the box start at the default.
+ * Last in the panel, the switch for one runner taking several categories
+ * (MultiCategoryField), on both forms.
  */
 export default function RegistrationFeesPanel({
   draft,
@@ -32,6 +35,7 @@ export default function RegistrationFeesPanel({
     | 'categoryChangeFee'
     | 'downgradeRefundPolicy'
     | 'categoryChangeUntil'
+    | 'multiCategory'
   >;
   onChange: (patch: Partial<EventFormDraft>) => void;
   adminFeeHint?: React.ReactNode;
@@ -81,6 +85,7 @@ export default function RegistrationFeesPanel({
             onChange={next => onChange({ consentWaiver: next })}
           />
           <CategoryChangeSettings draft={draft} onChange={onChange} />
+          <MultiCategoryField draft={draft} onChange={onChange} />
         </div>
       </div>
     </div>

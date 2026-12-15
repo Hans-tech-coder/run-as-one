@@ -72,6 +72,9 @@ shape:
   `registrationState` answers `EXTERNAL`, both checkout routes refuse it, it is
   off the upcoming listings, `/events/[slug]` is a 404 until results exist, and
   settlement and client summaries skip it; `RESULTS_ONLY_EVENT_PLAN.md`),
+  `multiCategory` (one runner may take several categories in one order, each
+  its own `Runner` row; platform fee once per person — `lib/multi-category.ts`,
+  `MULTI_CATEGORY_PLAN.md`),
   `photoAlbums` (JSON `[{ url, label }]`, the race's **photo albums** — a page
   per photographer, a Drive folder beside a Facebook set, any site — shown as
   buttons once the race is over, on its event page and `/results/[slug]`, and

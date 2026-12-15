@@ -85,6 +85,7 @@ const EVENT_FIELDS = [
   'resultsOnly',
   'photoAlbums',
   'timedResults',
+  'multiCategory',
   'certificateTemplate',
   'certificateCoordinates',
   'clientId',
@@ -468,6 +469,9 @@ export async function updateEvent(request: Request, { params }: { params: Promis
           ...(clientLink.change ? { clientId: clientLink.clientId } : {}),
           ...(photos.albums !== undefined ? { photoAlbums: photos.albums } : {}),
           ...(timedResults !== undefined ? { timedResults } : {}),
+          // One runner, several categories (lib/multi-category.ts). A body
+          // without it keeps what is stored, like timedResults above.
+          ...(typeof data.multiCategory === 'boolean' ? { multiCategory: data.multiCategory } : {}),
         }
       });
 

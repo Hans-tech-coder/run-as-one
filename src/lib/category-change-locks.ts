@@ -4,6 +4,7 @@ import { CLOSED_NOW_SQL } from '@/lib/bib-medal';
 import { coupleChangeError, isCouple } from '@/lib/category-group';
 import { lockEventRow } from '@/lib/registration-gate';
 import { takenSlotsByCategory } from '@/lib/slot-holds';
+import { findLiveMatches } from '@/lib/runner-match';
 import {
   CategoryChangeRefused,
   readRunnerContext,
@@ -64,6 +65,34 @@ export async function claimSeat(tx: Prisma.TransactionClient, to: Pick<CategoryR
     throw new CategoryChangeRefused(
       409,
       `${to.name} is full (${taken} of ${to.slotLimit} slots taken), so nobody can move into it. Pick another category, or raise its slot limit first.`,
+    );
+  }
+}
+
+/**
+ * MC2 on a category change (lib/multi-category.ts): on a multi-category event
+ * one person may hold several categories, each its own row, so a runner is
+ * never moved into one the same person already holds on a live order — this
+ * order's other rows included. Asked when a change is opened, under the event
+ * and runner locks; on every other event it asks nothing.
+ */
+export async function assertCategoryNotHeld(
+  tx: Prisma.TransactionClient,
+  ctx: RunnerContext,
+  to: Pick<CategoryRow, 'id' | 'name'>,
+) {
+  if (!ctx.event.multiCategory) return;
+  const matches = await findLiveMatches(
+    tx,
+    ctx.event.id,
+    [{ ...ctx.runner, categoryId: to.id }],
+    { perCategory: true },
+  );
+  const held = [...matches.values()].flat();
+  if (held.length > 0) {
+    throw new CategoryChangeRefused(
+      409,
+      `${ctx.runner.firstName} ${ctx.runner.lastName} already has ${to.name} (${held.map(m => m.orderRef).join(', ')}). Pick a category they do not hold yet.`,
     );
   }
 }

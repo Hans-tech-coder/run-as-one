@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { feePayerCount } from "@/lib/multi-category";
 import {
   applyPromo,
   categorySalePrices,
@@ -52,6 +53,8 @@ import {
 type PricedEvent = {
   categories: { id: string; price: number; groupSize: number }[];
   shirtSizeUpcharge?: number | null;
+  /** One runner, several categories: the fee is per person (lib/multi-category.ts). */
+  multiCategory?: boolean;
 };
 
 type PricedRunner = { categoryId: string; singletSize: string };
@@ -160,9 +163,11 @@ export function usePromoPricing({
   // fee — the rule is `platformFeeAfterDiscount`, which the checkout route
   // runs again as its last word, so the summary and the charge cannot disagree.
   const adminFeeWaived = discount?.waivesAdminFee === true;
+  // Once per person on a multi-category event (lib/multi-category.ts MC3),
+  // the same count the checkout route charges.
   const platformFee = platformFeeAfterDiscount(
     adminFeePerRunner,
-    participants.length,
+    feePayerCount(participants, event.multiCategory === true),
     discount,
   );
 

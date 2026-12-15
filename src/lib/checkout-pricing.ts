@@ -7,6 +7,7 @@ import {
   type AddOnLine,
   type AddOnRule,
 } from '@/lib/add-ons';
+import { feePayerCount } from '@/lib/multi-category';
 import { chargeableTotal, isFreeOrder, platformFeeAfterDiscount, transactionFeeFor } from '@/lib/free-checkout';
 import { priceChangedBody, type PriceChangedBody, type PriceChangedFigures } from '@/lib/price-changed';
 import { readPriceLock } from '@/lib/price-lock';
@@ -59,6 +60,8 @@ export type CheckoutPricingEvent = DeliveryEvent & {
   categories: PricedCategory[];
   shirtSizeUpcharge: number;
   adminFee: number;
+  /** One runner, several categories: the platform fee is per person (lib/multi-category.ts). */
+  multiCategory: boolean;
   /** Every add-on on the event; which a runner may buy is decided here. */
   addOns: AddOnRule[];
 };
@@ -200,9 +203,11 @@ export async function priceCheckout(
   // With a pacer's waiver applied if the winning code carries one: a client
   // that posted a waived fee it had not earned would be handing itself Run As
   // One's commission.
+  // Per runner, except one person on several categories pays it once
+  // (lib/multi-category.ts MC3).
   const expectedPlatformFee = platformFeeAfterDiscount(
     event.adminFee,
-    participants.length,
+    feePayerCount(participants, event.multiCategory),
     discount.applied,
   );
   // Whether there is anything left to collect — from figures recomputed here,
