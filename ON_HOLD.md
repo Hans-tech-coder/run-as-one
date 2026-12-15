@@ -11,10 +11,10 @@ the owner's choice. Start one only when the owner asks, and read its source plan
 before writing any code. When an item is picked up, give it its own plan file in
 `docs/plans/`, and delete it from this list once it has landed.
 
-**Pending production migrations (`dev` → `main`):** `20261204120000_kit_claim` (`Registration.kitCode`, `Runner.kitClaim*`, `KitClaim`, `QR_KIT_CLAIM_PLAN.md`) and `20261215090000_event_multi_category` (`Event.multiCategory`, `MULTI_CATEGORY_PLAN.md`) are applied on `local-dev` (`ep-shiny-sunset-b3gzfro9`) and must be applied to production (`ep-still-pine-b3n210bs`) via `npx prisma migrate deploy` before promoting `dev` to `main`. Every migration through `20261202090000_category_group_size` (including `event_add_ons`, `step_up_used_at`, `registration_closes_at`, `category_bib_medal_closed`, `runner_refund`, `category_opens_at`, `payment_reference_unique`, `payment_paid_to`, `registration_source`, `remittance_statement`, and `category_group_size`) is already applied in production and live on `main` (`00033c8`, 2026-12-04). Old bank-transfer orders from before `paidTo` read *Untagged* until staff tag them from the proof (Registrants → *Paid to* filter → Untagged → row menu → *Correct Payment*; tagging *Paid to* alone needs no step-up, `9e9833c`).
+**No pending migrations:** every migration in `prisma/migrations` through `20261215090000_event_multi_category` (including `event_add_ons`, `step_up_used_at`, `registration_closes_at`, `category_bib_medal_closed`, `runner_refund`, `category_opens_at`, `payment_reference_unique`, `payment_paid_to`, `registration_source`, `remittance_statement`, `category_group_size`, `kit_claim`, and `event_multi_category`) is applied in production (`ep-still-pine-b3n210bs`) and live on `main` (`9316486`, 2026-12-15). Old bank-transfer orders from before `paidTo` read *Untagged* until staff tag them from the proof (Registrants → *Paid to* filter → Untagged → row menu → *Correct Payment*; tagging *Paid to* alone needs no step-up, `9e9833c`).
 
 Event publishing, virtual runs (Phase A), category changes,
-delivery switches, the promo price lock, the Past Events tab, event add-ons, step-up confirmation, payment corrections, scheduled registration close, Bib + Medal (with sale schedule), per-runner refunds, unique payment references, per-event payment channels, per-host SEO sitemaps / link previews / SportsEvent JSON-LD, the full Paper public + sign-in + light/dark dashboard redesign (with Carbon dark mode), Contact Us, duplicate-runner guards, bank-transfer order cancellation, staff order encoding (with paid-on-entry), shared-code and voucher category sale prices, printable remittance statements, and couple categories are all live
+delivery switches, the promo price lock, the Past Events tab, event add-ons, step-up confirmation, payment corrections, scheduled registration close, Bib + Medal (with sale schedule), per-runner refunds, unique payment references, per-event payment channels, per-host SEO sitemaps / link previews / SportsEvent JSON-LD, the full Paper public + sign-in + light/dark dashboard redesign (with Carbon dark mode), Contact Us, duplicate-runner guards, bank-transfer order cancellation, staff order encoding (with paid-on-entry), shared-code and voucher category sale prices, printable remittance statements (with pre-payout breakdowns), couple categories, offline QR kit claim, and multi-category registration are all live
 (`docs/current-state.md`, top). Still to watch on production: the first
 online upgrade and the first online delivery switch settled by a real PayMongo
 webhook (only a signed script and the `?paid=1` return path have settled one),
@@ -570,10 +570,9 @@ under "Staff registration".*
 ## 21. Leftovers from the QR kit claim plan
 
 *Source: `docs/plans/QR_KIT_CLAIM_PLAN.md` (gitignored, written 2026-12-04,
-landed on `dev` as `5c70e95`, deleted 2026-12-15; migration
-`20261204120000_kit_claim` is listed in the pending production migrations at
-the top of this file). What it built and its decisions D1–D13 are in
-`docs/current-state.md`.*
+deleted 2026-12-15; live on production as `5c70e95` and `9316486`, with
+migration `20261204120000_kit_claim` applied in production). What it built and
+its decisions D1–D13 are in `docs/current-state.md`.*
 
 Left out of v1 on purpose:
 
@@ -586,18 +585,17 @@ Left out of v1 on purpose:
 
 Not yet exercised live:
 
-- **Real phone over HTTPS (Vercel Preview):** scanning a QR with the phone
-  camera (`getUserMedia` + `BarcodeDetector` / `jsqr`), reopening the cached
-  desk page while offline (`kit-claim-sw.js`), and syncing queued claims after
+- **Real phone over HTTPS:** scanning a QR with the phone camera
+  (`getUserMedia` + `BarcodeDetector` / `jsqr`), reopening the cached desk page
+  while offline (`kit-claim-sw.js`), and syncing queued claims after
   reconnecting.
 
 ## 22. Leftovers from the multi-category registration plan
 
-*Source: `docs/plans/MULTI_CATEGORY_PLAN.md` (gitignored, written and landed on
-`dev` 2026-12-15 as `ef82ab8`, deleted 2026-12-15; migration
-`20261215090000_event_multi_category` is listed in the pending production
-migrations at the top of this file). What it built and its rules R1–R5 /
-MC1–MC3 are in `docs/current-state.md`.*
+*Source: `docs/plans/MULTI_CATEGORY_PLAN.md` (gitignored, written and deleted
+2026-12-15; live on production as `ef82ab8` and `9316486`, with migration
+`20261215090000_event_multi_category` applied in production). What it built and
+its rules R1–R5 / MC1–MC4 are in `docs/current-state.md`.*
 
 - **Grouping multi-category rows by person in reports (`Q2`).** One person who
   picks *n* categories is stored as *n* `Runner` rows and shows as *n* rows in
@@ -608,5 +606,3 @@ MC1–MC3 are in `docs/current-state.md`.*
   order end to end (covered by unit and order-gate tests), clicking through a
   staff category change on a multi-category order (`assertCategoryNotHeld`),
   and staging QA on a full nine-medal copy event.
-- **Test data cleanup on `local-dev`:** remove the `qa-declutter-run` test
-  event created for 2026-12-15 browser QA if it is still present.
