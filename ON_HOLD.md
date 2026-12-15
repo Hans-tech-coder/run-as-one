@@ -566,3 +566,47 @@ under "Staff registration".*
   (checked in dark; it uses the same theme tokens as `.form-input`). The
   `paymentChecked` 403 cannot occur with today's roles (every
   `registration:create` holder also validates), so it is untested.
+
+## 21. Leftovers from the QR kit claim plan
+
+*Source: `docs/plans/QR_KIT_CLAIM_PLAN.md` (gitignored, written 2026-12-04,
+landed on `dev` as `5c70e95`, deleted 2026-12-15; migration
+`20261204120000_kit_claim` is listed in the pending production migrations at
+the top of this file). What it built and its decisions D1–D13 are in
+`docs/current-state.md`.*
+
+Left out of v1 on purpose:
+
+- **Recording the name of a proxy claimant** who picks up a kit on someone
+  else's behalf.
+- **Bib number assignment** during kit release.
+- **Paper printing or bulk export** of kit-claim QR codes.
+- **Background sync while the page is closed** (iOS Safari has no Background
+  Sync, so sync runs while `/admin/events/[id]/kit-claim` is open, D11–D12).
+
+Not yet exercised live:
+
+- **Real phone over HTTPS (Vercel Preview):** scanning a QR with the phone
+  camera (`getUserMedia` + `BarcodeDetector` / `jsqr`), reopening the cached
+  desk page while offline (`kit-claim-sw.js`), and syncing queued claims after
+  reconnecting.
+
+## 22. Leftovers from the multi-category registration plan
+
+*Source: `docs/plans/MULTI_CATEGORY_PLAN.md` (gitignored, written and landed on
+`dev` 2026-12-15 as `ef82ab8`, deleted 2026-12-15; migration
+`20261215090000_event_multi_category` is listed in the pending production
+migrations at the top of this file). What it built and its rules R1–R5 /
+MC1–MC3 are in `docs/current-state.md`.*
+
+- **Grouping multi-category rows by person in reports (`Q2`).** One person who
+  picks *n* categories is stored as *n* `Runner` rows and shows as *n* rows in
+  the registrants table and counts. Left as-is for the Declutter Run (where
+  each category is a medal package); revisit grouping by person only if staff
+  find it noisy.
+- **Not walked in a browser:** submitting a real paid/proof multi-category
+  order end to end (covered by unit and order-gate tests), clicking through a
+  staff category change on a multi-category order (`assertCategoryNotHeld`),
+  and staging QA on a full nine-medal copy event.
+- **Test data cleanup on `local-dev`:** remove the `qa-declutter-run` test
+  event created for 2026-12-15 browser QA if it is still present.

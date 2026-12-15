@@ -18,6 +18,46 @@ When the owner says **"push the changes"** (or explicitly commands a commit and 
 
 (The same rule as `PROJECT_GUIDE.md` §8 rule 9, here so no session can miss it.)
 
+# Cleaning `docs/plans/`: trigger "linisin ang plans"
+
+When the owner says **"linisin ang plans"** or **"clean the plans"** (in any
+agent: Claude Code or Antigravity), run this audit. It is read-only until the
+owner confirms. `docs/plans/` is gitignored, so **a deleted plan cannot be
+recovered from git**: nothing is deleted on the agent's own judgment.
+
+1. **List** every file in `docs/plans/`. Skip `README*` and any file the owner
+   has said to keep.
+2. **Verify each plan against the code, not against its own status line.** For
+   every step, decision and acceptance item in the plan, find the evidence: the
+   files, routes, components, `prisma/schema.prisma` columns and migrations it
+   names (use `docs/FEATURE-MAP.md`, then `grep -n`), and the commit that landed
+   it (`git log --oneline --grep` / `git log -- <path>`). A plan counts as
+   **implemented** only when every item is in code **committed on `dev`**;
+   uncommitted work in the tree does not count.
+3. **Classify** each plan as one of:
+   - **DONE**: every item verified and committed.
+   - **PARTIAL**: some items built, some not (list which).
+   - **NOT STARTED**: nothing built yet.
+   - **UNCLEAR**: the evidence cannot settle it (say what is missing).
+4. **Check the leftovers of each DONE plan** (`PROJECT_GUIDE.md` "Plans"):
+   - undone or deferred items → already in `ON_HOLD.md`?
+   - decisions that code or docs cite by number ("D5") → recorded in that
+     feature's `docs/current-state.md` entry?
+   - the guide (`docs/` / `FEATURE-MAP.md`) describes the feature?
+   Anything missing here is a gap to fix before deletion, not a reason to skip it.
+5. **Report, then ask.** Show one table: plan, status, evidence (files /
+   commits), gaps from step 4. Then ask the owner in one plain question which
+   plans to delete, naming each file, and say deletion is permanent.
+6. **Only after the owner's yes:** fill the step-4 gaps they approve
+   (`ON_HOLD.md`, `docs/current-state.md`), copy each plan to
+   `C:\Users\user\Web Projects\Claude Scratch\plans-archive\<YYYY-MM-DD>\` as a
+   backup, then delete it from `docs/plans/`. Never delete a PARTIAL, NOT
+   STARTED or UNCLEAR plan; for a PARTIAL one, offer to trim the finished parts
+   out instead.
+7. **Report** what was deleted, what was backed up where, and what was kept and
+   why. Commit nothing (the folder is gitignored; doc edits wait for "push the
+   changes").
+
 # Start here: PROJECT_GUIDE.md
 
 `PROJECT_GUIDE.md` at the repository root is the index to this app's briefing —
