@@ -1,6 +1,6 @@
 import { formatEventInstant } from './event-schedule';
 import { emailedTrackUrl } from './track-link';
-import { LOGISTICS_METHODS, isBankTransfer } from './registration-codes';
+import { LOGISTICS_METHODS, asLogisticsMethod, isBankTransfer } from './registration-codes';
 import { formatKitCode, kitQrPath } from './kit-code';
 import { SITE_URL } from './site-contact';
 import {
@@ -183,7 +183,7 @@ export async function registrationConfirmationEmail(registration: RegistrationWi
       // The kit-claim QR (QR_KIT_CLAIM_PLAN.md D13), only for a kit picked up
       // on site. Served from SITE_URL like the logo, so an email sent from
       // localhost shows it only once SITE_URL serves `api/kit-qr`.
-      ...(registration.logisticsMethod === LOGISTICS_METHODS.PICKUP
+      ...(asLogisticsMethod(registration.logisticsMethod) === LOGISTICS_METHODS.PICKUP
         ? [
             { kind: 'heading' as const, text: 'Kit Claim QR' },
             {

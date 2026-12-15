@@ -281,6 +281,9 @@ export async function applyCategoryChange(
       // them somewhere nobody asked for. Rolled back for a person to settle.
       throw new CategoryChangeRefused(409, 'This runner is no longer in the category the change started from.');
     }
+    // MC2 again at the moment of the move: since the change was opened the
+    // same person may have bought this category on another order.
+    await assertCategoryNotHeld(tx, ctx, { id: change.toCategoryId, name: change.toCategory.name });
     await tx.runner.update({
       where: { id: ctx.runner.id },
       data: { categoryId: change.toCategoryId, promoPrice: null },

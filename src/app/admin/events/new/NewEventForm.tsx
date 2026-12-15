@@ -14,7 +14,7 @@ import {
 } from '../registration-opening';
 import EventOptionsPanel from '../EventOptionsPanel';
 import { isVirtual } from '@/lib/event-format';
-import type { CategoryGroupFault } from '@/lib/category-group';
+import { isCouple, type CategoryGroupFault } from '@/lib/category-group';
 import { blankCategory, type CategoryDraft } from '../category-draft';
 import type { BibMedalFault } from '@/lib/bib-medal';
 import { DEFAULT_EVENT_TYPE, type EventType } from '@/lib/event-type';
@@ -269,6 +269,7 @@ export default function NewEventForm({ defaultAdminFee }: { defaultAdminFee: num
             onBusyChange={posterBusy}
             bibMedalFault={bibMedalFault}
             categoryGroupFault={categoryGroupFault}
+            multiCategory={formData.multiCategory}
           />
 
           <BankAccountsPanel
@@ -291,6 +292,7 @@ export default function NewEventForm({ defaultAdminFee }: { defaultAdminFee: num
           <RegistrationFeesPanel
             draft={formData}
             onChange={patchForm}
+            hasCoupleCategory={categories.some(isCouple)}
             adminFeeHint={
               <>
                 Starts at the default platform fee set in Settings. A change here

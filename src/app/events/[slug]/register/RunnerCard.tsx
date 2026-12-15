@@ -4,10 +4,10 @@ import React from "react";
 import { Trash2, Users } from "lucide-react";
 import FieldError from "@/components/ui/FieldError";
 import { ageOn, needsGuardianConsent } from "@/lib/minor-consent";
-import { shouldAskShirtSize } from "@/lib/shirt-size";
+import { shouldAskShirtSize, shouldAskShirtSizeForAny } from "@/lib/shirt-size";
 import { isCouple } from "@/lib/category-group";
 import { sellsPackages } from "@/lib/event-type";
-import { addOnsShownFor, type AddOnPick, type PublicAddOn } from "@/lib/add-ons";
+import { addOnsShownFor, addOnsShownForAny, type AddOnPick, type PublicAddOn } from "@/lib/add-ons";
 import CategoryPicker from "./CategoryPicker";
 import CommunityPicker from "./CommunityPicker";
 import PhoneField from "./PhoneField";
@@ -145,6 +145,12 @@ export default function RunnerCard({
   const own = event.categories.find((c) => c.id === runner.categoryId);
   // The couple category this runner is in, or null for a solo one.
   const couple = isCouple(own) ? own : null;
+  // One runner holding several categories (lib/multi-category.ts): the size
+  // question and the add-ons follow every category picked, not Runner 1's
+  // row alone (`runner` is then the one-person view, validation.ts).
+  const pickedIds = event.multiCategory
+    ? runners.map((r) => r.categoryId).filter(Boolean)
+    : null;
 
   return (
     <div
@@ -330,10 +336,9 @@ export default function RunnerCard({
             errorFor={(field) => errorFor(index, field)}
           />
         )}
-        {shouldAskShirtSize(
-          event.categories,
-          runner.categoryId,
-        ) && (
+        {(pickedIds
+          ? shouldAskShirtSizeForAny(event.categories, pickedIds)
+          : shouldAskShirtSize(event.categories, runner.categoryId)) && (
           <ShirtSizeField
             id={runnerFieldId(index, "singletSize")}
             error={errorFor(index, "singletSize")}
@@ -364,7 +369,7 @@ export default function RunnerCard({
       {onAddOnsChange && (
         <RunnerAddOns
           index={index}
-          addOns={addOnsShownFor(addOns, runner.categoryId)}
+          addOns={pickedIds ? addOnsShownForAny(addOns, pickedIds) : addOnsShownFor(addOns, runner.categoryId)}
           picks={runner.addOns}
           raceShirtSize={runner.singletSize}
           error={errorFor(index, "addOns")}

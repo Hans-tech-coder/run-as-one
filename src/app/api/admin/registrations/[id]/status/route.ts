@@ -193,7 +193,7 @@ export async function PATCH(
 
     const existing = await prisma.registration.findUnique({
       where: { id },
-      include: { event: { select: { organizerId: true, bankAccounts: { select: { bankName: true } } } } },
+      include: { event: { select: { organizerId: true, multiCategory: true, bankAccounts: { select: { bankName: true } } } } },
     });
 
     if (!existing) {
@@ -309,9 +309,14 @@ export async function PATCH(
         await lockEventRow(tx, existing.eventId);
         const runners = await tx.runner.findMany({
           where: { registrationId: id, deletedAt: null },
-          select: { firstName: true, lastName: true, birthdate: true },
+          select: { firstName: true, lastName: true, birthdate: true, categoryId: true },
         });
-        const matches = await findLiveMatches(tx, existing.eventId, runners, { excludeRegistrationId: id });
+        // M6: on a multi-category event the same person in another category
+        // is a second package, not a duplicate.
+        const matches = await findLiveMatches(tx, existing.eventId, runners, {
+          excludeRegistrationId: id,
+          perCategory: existing.event.multiCategory,
+        });
         const seen = new Map<string, LiveMatch>();
         for (const list of matches.values()) for (const m of list) seen.set(m.registrationId, m);
         duplicateOf = [...seen.values()].sort((a, b) => a.orderRef.localeCompare(b.orderRef));

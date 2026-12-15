@@ -27,6 +27,7 @@ import { cleanHighlights } from '@/lib/event-highlights';
 import { findProvince, inferProvince } from '@/lib/ph-address';
 import { offersBibMedal, readBibMedalOptions } from '@/lib/bib-medal';
 import { isCouple, readCategoryGroups } from '@/lib/category-group';
+import { multiCategoryCoupleFault } from '@/lib/multi-category';
 import { syncBibMedalOption } from './bib-medal-save';
 
 export async function POST(request: Request) {
@@ -165,6 +166,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: grouped.error, categoryGroupFault: grouped.fault }, { status: 400 });
     }
     const couples = grouped.groups.map(isCouple);
+    // One runner, several categories (lib/multi-category.ts). Only a strict
+    // `true` turns it on, as resultsOnly; a results-only race takes no
+    // sign-ups, so it never has it. Never with a couple category (MC4).
+    const multiCategory = !resultsOnly && data.multiCategory === true;
+    const coupleFault = multiCategoryCoupleFault(multiCategory, couples);
+    if (coupleFault) {
+      return NextResponse.json({ error: coupleFault.message, categoryGroupFault: coupleFault }, { status: 400 });
+    }
 
     // The Bib + Medal options, refused before anything is written.
     const bibMedalOffered = offersBibMedal(asEventType(eventType), resultsOnly);
@@ -223,10 +232,7 @@ export async function POST(request: Request) {
           ...switchSettings.values,
           publishAt,
           resultsOnly,
-          // One runner, several categories (lib/multi-category.ts). Only a
-          // strict `true` turns it on, as resultsOnly; a results-only race
-          // takes no sign-ups, so it never has it.
-          multiCategory: !resultsOnly && data.multiCategory === true,
+          multiCategory,
           // The tenant, never the person: an event belongs to the organizer
           // whoever on its team created it, and the trail below names them.
           organizerId: actor.orgId,

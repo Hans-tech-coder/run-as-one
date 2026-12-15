@@ -14,16 +14,28 @@ import type { EventFormDraft } from './event-form-draft';
 export default function MultiCategoryField({
   draft,
   onChange,
+  hasCoupleCategory = false,
 }: {
   draft: Pick<EventFormDraft, 'multiCategory'>;
   onChange: (patch: Partial<EventFormDraft>) => void;
+  /**
+   * A category is set to Couple, which this setting cannot share an event
+   * with (lib/multi-category.ts MC4). It can still be turned off, never on.
+   */
+  hasCoupleCategory?: boolean;
 }) {
+  const blocked = hasCoupleCategory && !draft.multiCategory;
   return (
     <AdminSwitch
       on={draft.multiCategory}
+      disabled={blocked}
       onToggle={() => onChange({ multiCategory: !draft.multiCategory })}
       label="Several Categories Per Runner"
-      hint="One runner may pick more than one category in a single registration, each category at its own price, with the platform fee charged once. Such a registration is for that one runner only, and no category can be picked twice. Leave it off for an ordinary race."
+      hint={
+        blocked
+          ? 'Not available while a category is set to Couple. Make every category Solo to turn this on.'
+          : 'One runner may pick more than one category in a single registration, each category at its own price, with the platform fee charged once. Such a registration is for that one runner only, and no category can be picked twice. Couple categories are not allowed with it. Leave it off for an ordinary race.'
+      }
     />
   );
 }

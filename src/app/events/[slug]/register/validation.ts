@@ -1,5 +1,5 @@
 import { emailAddressError } from "@/lib/email-address";
-import { addOnsShownFor, readAddOnSelection, type AddOnRule } from "@/lib/add-ons";
+import { addOnsShownFor, addOnsShownForAny, readAddOnSelection, type AddOnRule } from "@/lib/add-ons";
 import { sellsPackages } from "@/lib/event-type";
 import {
   asGuardianRelationship,
@@ -21,6 +21,7 @@ import {
 } from "@/lib/runner-address";
 import {
   shouldAskShirtSize,
+  shouldAskShirtSizeForAny,
   SHIRT_SIZES,
   type SizableCategory,
 } from "@/lib/shirt-size";
@@ -194,7 +195,36 @@ export type ValidatedRunner = Partial<Record<RunnerField, unknown>> & {
    * one owes no address fields of its own; the runner it points at does.
    */
   addressSameAs?: number | null;
+  /**
+   * Every category this person holds on a multi-category order
+   * (`onePersonView`); absent on an ordinary runner, whose `categoryId` alone
+   * decides the shirt size and the add-ons open to them.
+   */
+  categoryIds?: readonly string[];
 };
+
+/**
+ * A multi-category order's rows as the one person they are (useRunners.ts):
+ * Runner 1's answers, every category picked, the shirt size from whichever
+ * row holds it (a row whose category has nothing to wear holds none), and
+ * every row's add-on picks. Checking this one view, rather than Runner 1's row
+ * alone, asks the size when a later pick needs one and checks each add-on
+ * against all the picked categories.
+ */
+export function onePersonView<T extends ValidatedRunner & { categoryId?: unknown; addOns?: unknown; singletSize?: unknown }>(
+  rows: readonly T[],
+): T[] {
+  if (rows.length === 0) return [];
+  const categoryIds = rows.flatMap((row) => (typeof row.categoryId === "string" && row.categoryId ? [row.categoryId] : []));
+  return [
+    {
+      ...rows[0],
+      categoryIds,
+      singletSize: rows.find((row) => row.singletSize)?.singletSize ?? "",
+      addOns: rows.flatMap((row) => (Array.isArray(row.addOns) ? row.addOns : [])),
+    } as T,
+  ];
+}
 
 /** Stable DOM id per control, so the summary knows where to send the caret. */
 export function runnerFieldId(index: number, field: RunnerField): string {
@@ -230,7 +260,9 @@ export function requiredFieldsFor(
     // validateRunner asks of the pick itself.
     if (field === "addOns") return false;
     if (field === "singletSize") {
-      return shouldAskShirtSize(event.categories, chosenId);
+      return participant.categoryIds
+        ? shouldAskShirtSizeForAny(event.categories, participant.categoryIds)
+        : shouldAskShirtSize(event.categories, chosenId);
     }
     if ((GUARDIAN_FIELDS as readonly RunnerField[]).includes(field)) {
       return minor;
@@ -314,7 +346,10 @@ export function validateRunner(
   // cutoff is not re-read here; the checkout has the last word on it.
   if (Array.isArray(participant.addOns) && participant.addOns.length > 0) {
     const chosenId = typeof participant.categoryId === "string" ? participant.categoryId : "";
-    const read = readAddOnSelection(participant.addOns, addOnsShownFor(event.addOns ?? [], chosenId));
+    const shown = participant.categoryIds
+      ? addOnsShownForAny(event.addOns ?? [], participant.categoryIds)
+      : addOnsShownFor(event.addOns ?? [], chosenId);
+    const read = readAddOnSelection(participant.addOns, shown);
     if ("error" in read) errors.addOns = read.error;
   }
 

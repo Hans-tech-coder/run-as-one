@@ -35,6 +35,7 @@ import {
   readCategoryGroups,
   type CategoryGroupFault,
 } from '@/lib/category-group';
+import { multiCategoryCoupleFault } from '@/lib/multi-category';
 import { GROUP_SIZE_LOCK_SELECT, groupSizeLocked } from '@/lib/category-group-lock';
 import { syncBibMedalOption } from '../bib-medal-save';
 
@@ -304,6 +305,15 @@ export async function updateEvent(request: Request, { params }: { params: Promis
       return NextResponse.json({ error: grouped.error, categoryGroupFault: grouped.fault }, { status: 400 });
     }
     const couples = grouped.groups.map(isCouple);
+    // One runner, several categories (lib/multi-category.ts): a body without
+    // it keeps what is stored, like timedResults; a results-only race never
+    // has it, and never with a couple category (MC4).
+    const multiCategory =
+      !resultsOnly && (typeof data.multiCategory === 'boolean' ? data.multiCategory : current.multiCategory);
+    const coupleFault = multiCategoryCoupleFault(multiCategory, couples);
+    if (coupleFault) {
+      return NextResponse.json({ error: coupleFault.message, categoryGroupFault: coupleFault }, { status: 400 });
+    }
     const regrouped: { id: string; name: string; index: number }[] = categories.flatMap((cat: { id?: string; name?: unknown }, index: number) =>
       cat.id && storedGroups.get(cat.id) !== grouped.groups[index].groupSize
         ? [{ id: cat.id, name: String(cat.name), index }]
@@ -469,9 +479,8 @@ export async function updateEvent(request: Request, { params }: { params: Promis
           ...(clientLink.change ? { clientId: clientLink.clientId } : {}),
           ...(photos.albums !== undefined ? { photoAlbums: photos.albums } : {}),
           ...(timedResults !== undefined ? { timedResults } : {}),
-          // One runner, several categories (lib/multi-category.ts). A body
-          // without it keeps what is stored, like timedResults above.
-          ...(typeof data.multiCategory === 'boolean' ? { multiCategory: data.multiCategory } : {}),
+          // One runner, several categories (lib/multi-category.ts), read above.
+          ...(multiCategory !== current.multiCategory ? { multiCategory } : {}),
         }
       });
 

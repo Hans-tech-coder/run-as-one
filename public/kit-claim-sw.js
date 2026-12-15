@@ -46,6 +46,20 @@ async function store(request, response) {
   return response;
 }
 
+/** Every same-origin /_next/static/ file an HTML page names, fetched if not kept yet. */
+async function cacheChunksOf(cache, html) {
+  const found = new Set(html.match(/\/_next\/static\/[^"'\s<>)\\]+/g) ?? []);
+  for (const path of found) {
+    const url = new URL(path, self.location.origin).href;
+    if (await cache.match(url)) continue;
+    try {
+      await store(new Request(url), await fetch(url, { credentials: 'same-origin' }));
+    } catch {
+      // Offline, or a name that was not a file; the next visit tries again.
+    }
+  }
+}
+
 self.addEventListener('message', event => {
   const data = event.data;
   if (!data || data.type !== 'cache' || !Array.isArray(data.urls)) return;
@@ -57,10 +71,21 @@ self.addEventListener('message', event => {
         const path = new URL(url, self.location.origin).pathname;
         if (!path.startsWith('/_next/static/') && !DESK_PAGE.test(path)) continue;
         // The page is kept under its path, the way the fetch handler reads it.
-        const key = DESK_PAGE.test(path) ? path : url;
-        if (await cache.match(key)) continue;
+        const page = DESK_PAGE.test(path);
+        const key = page ? path : url;
+        // A /_next/static/ file is content-hashed, so a copy already kept is
+        // the right one. The page is not: reached by router.push after a new
+        // deploy, its kept copy would still name the old build's chunks, so it
+        // is fetched again every time.
+        if (!page && (await cache.match(key))) continue;
         try {
-          await store(new Request(key), await fetch(url, { credentials: 'same-origin' }));
+          const response = await store(new Request(key), await fetch(url, { credentials: 'same-origin' }));
+          // The page names every chunk it boots with; keep those too, since
+          // the tab's own list of loaded files (performance entries) stops at
+          // 250 and may have missed some.
+          if (page && response && response.ok && !response.redirected) {
+            await cacheChunksOf(cache, await response.clone().text());
+          }
         } catch {
           // Offline already; the next visit online fills it in.
         }

@@ -510,6 +510,37 @@ export function addOnPickable(addOn: Pick<PublicAddOn, 'soldOut' | 'salesCloseAt
 }
 
 /**
+ * On a multi-category order (lib/multi-category.ts) the add-ons open to the
+ * person: those any of their picked categories is offered, once each. With
+ * nothing picked yet, those open to every category.
+ */
+export function addOnsShownForAny<T extends AddOnRule>(addOns: readonly T[], categoryIds: readonly string[]): T[] {
+  const ids = categoryIds.length > 0 ? categoryIds : [''];
+  return addOns.filter(addOn => ids.some(id => addOnsShownFor([addOn], id).length > 0));
+}
+
+/**
+ * A multi-category person's picks laid onto their rows, one row per category
+ * in `categoryIds` order: each pick goes on the first row whose category is
+ * offered it, since the checkout prices and checks a pick against its own
+ * row's category. A pick none of them is offered is dropped and named.
+ */
+export function assignPicksToCategories(
+  picks: readonly AddOnPick[],
+  addOns: readonly AddOnRule[],
+  categoryIds: readonly string[],
+): { byRow: AddOnPick[][]; dropped: string[] } {
+  const byRow: AddOnPick[][] = categoryIds.map(() => []);
+  const dropped: string[] = [];
+  for (const pick of picks) {
+    const row = categoryIds.findIndex(id => addOnsShownFor(addOns, id).some(addOn => addOn.id === pick.addOnId));
+    if (row >= 0) byRow[row].push(pick);
+    else dropped.push(addOns.find(addOn => addOn.id === pick.addOnId)?.name ?? 'An add-on');
+  }
+  return { byRow, dropped };
+}
+
+/**
  * The picks a runner keeps after moving to `categoryId`: only those the new
  * category is offered. The wizard says which were dropped.
  */

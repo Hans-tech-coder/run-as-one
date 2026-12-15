@@ -14,12 +14,16 @@
  *   (`assertRunnersNotRegistered` with `perCategory`). Coming back later for a
  *   different category is a new order and allowed.
  * - **MC3 — the platform fee once per person** (R5): `feePayerCount`.
+ * - **MC4 — no couples** (R2): a couple category is exactly two people, so it
+ *   cannot share an event with this setting; the event save refuses the pair
+ *   (`multiCategoryCoupleFault`).
  *
  * Off (every other event), one person is one row, as lib/runner-match.ts M1
  * has always said. "Same person" is M1's key (`runnerKey`, lib/runner-key.ts).
  * No database import: the wizards count the fee with it too.
  */
 
+import type { CategoryGroupFault } from './category-group';
 import { runnerKey } from './runner-key';
 
 type Posted = { firstName?: unknown; lastName?: unknown; birthdate?: unknown; categoryId?: unknown };
@@ -66,4 +70,18 @@ export function participantMultiCategoryError(
 /** How many runners on this order pay the platform fee (MC3). */
 export function feePayerCount(participants: readonly unknown[], multiCategory: boolean): number {
   return multiCategory ? new Set(participants.map(personKey)).size : participants.length;
+}
+
+/** Said under the first couple row when an event save pairs it with MC4. */
+export const MULTI_CATEGORY_COUPLE_ERROR =
+  'Couple categories and Several Categories Per Runner cannot be on the same event. Make this category Solo, or turn off Several Categories Per Runner.';
+
+/**
+ * MC4 at the event save: with `multiCategory` on, the first couple row
+ * (`couples[i]`, lib/category-group.ts `isCouple`) as the form's fault, or null.
+ */
+export function multiCategoryCoupleFault(multiCategory: boolean, couples: readonly boolean[]): CategoryGroupFault | null {
+  if (!multiCategory) return null;
+  const index = couples.findIndex(Boolean);
+  return index < 0 ? null : { index, field: 'groupSize', message: MULTI_CATEGORY_COUPLE_ERROR };
 }

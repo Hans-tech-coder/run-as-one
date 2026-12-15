@@ -118,6 +118,7 @@ export default async function NewRegistrationPage({ params }: { params: Promise<
     title: found.title,
     date: found.date,
     eventType: found.eventType,
+    multiCategory: found.multiCategory,
     categories: open.map(category => ({
       id: category.id,
       name: category.name,

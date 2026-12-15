@@ -169,9 +169,9 @@ export default function KitClaimDesk({ eventId }: { eventId: string }) {
             </span>
           )}
           {desk.waiting > 0 ? (
-            <span className="status-badge pending">{desk.waiting} waiting to sync</span>
+            <span className="status-badge pending">{desk.waiting} Waiting to Sync</span>
           ) : (
-            desk.syncedAt && <span className="status-badge neutral">All synced {time(desk.syncedAt)}</span>
+            desk.syncedAt && <span className="status-badge neutral">All Synced {time(desk.syncedAt)}</span>
           )}
           {desk.roster && (
             <span className="ml-auto font-mono text-sm tabular-nums text-primary">
@@ -193,7 +193,7 @@ export default function KitClaimDesk({ eventId }: { eventId: string }) {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className="btn-light min-h-11 gap-2"
+            className="btn-filter min-h-11 gap-2"
             onClick={() => void desk.sync()}
             disabled={!desk.online || desk.syncing || !desk.roster}
           >
@@ -202,7 +202,7 @@ export default function KitClaimDesk({ eventId }: { eventId: string }) {
           </button>
           <button
             type="button"
-            className="btn-light min-h-11 gap-2"
+            className="btn-filter min-h-11 gap-2"
             onClick={async () => {
               if (!(await desk.downloadRoster())) {
                 toast({ message: 'The roster could not be downloaded. Check the connection.', variant: 'error' });
@@ -214,7 +214,7 @@ export default function KitClaimDesk({ eventId }: { eventId: string }) {
             {desk.roster ? 'Update Roster' : 'Download Roster'}
           </button>
           {desk.roster && (
-            <button type="button" className="btn-light min-h-11 gap-2" onClick={() => void removeFromPhone()}>
+            <button type="button" className="btn-filter min-h-11 gap-2" onClick={() => void removeFromPhone()}>
               <Trash2 size={16} aria-hidden="true" />
               Remove From This Phone
             </button>
@@ -298,7 +298,7 @@ export default function KitClaimDesk({ eventId }: { eventId: string }) {
                       onClick={() => openOrder(order)}
                       className="flex min-h-11 w-full flex-col items-start gap-0.5 rounded-panel border border-[var(--dash-border)] px-4 py-3 text-left hover:bg-[var(--dash-hover)]"
                     >
-                      <span className="font-semibold text-primary">{order.runners.map(r => r.name).join(', ')}</span>
+                      <span className="font-semibold text-primary">{[...new Set(order.runners.map(r => r.name))].join(', ')}</span>
                       <span className="text-xs text-secondary">
                         {order.orderRef} · {out} of {order.runners.length} released
                       </span>
@@ -341,7 +341,7 @@ function OrderPanel({
           </h2>
           <p className="m-0 text-sm text-secondary">Registered by {order.contact}</p>
         </div>
-        <button type="button" className="btn-light min-h-11 gap-1.5" onClick={onClose}>
+        <button type="button" className="btn-filter min-h-11 gap-1.5" onClick={onClose}>
           <X size={16} aria-hidden="true" /> Close
         </button>
       </div>
@@ -371,7 +371,7 @@ function OrderPanel({
                   </div>
                   <button
                     type="button"
-                    className="btn-light min-h-11 gap-1.5"
+                    className="btn-filter min-h-11 gap-1.5"
                     onClick={() => onUndo(runner.name, runner.id)}
                   >
                     <Undo2 size={16} aria-hidden="true" /> Undo
@@ -413,7 +413,7 @@ function OrderPanel({
 
       <button
         type="button"
-        className="btn-gradient min-h-11 w-full text-white"
+        className="btn-light min-h-11 w-full"
         disabled={count === 0}
         onClick={onRelease}
       >

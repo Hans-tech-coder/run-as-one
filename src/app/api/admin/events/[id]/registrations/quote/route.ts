@@ -19,6 +19,7 @@ import { can, getActor } from '@/lib/actor';
 import { priceCheckout } from '@/lib/checkout-pricing';
 import { ADD_ON_ORDER } from '@/lib/add-on-stock';
 import { participantGroupError } from '@/lib/category-group';
+import { participantMultiCategoryError } from '@/lib/multi-category';
 import { PAYMENT_METHODS } from '@/lib/registration-codes';
 import { participantCategoryError } from '@/lib/registration-gate';
 import { participantCountError } from '@/lib/order-size';
@@ -56,7 +57,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const problem =
     participantCountError(participants) ??
     participantCategoryError(participants, event.categories) ??
-    participantGroupError(participants, event.categories);
+    participantGroupError(participants, event.categories) ??
+    // The save refuses these too (lib/order-gates.ts): two people on one
+    // multi-category order, or one category picked twice.
+    participantMultiCategoryError(participants, event.multiCategory, event.categories);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
   const pricing = await priceCheckout(event, {

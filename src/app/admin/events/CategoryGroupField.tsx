@@ -25,11 +25,18 @@ export default function CategoryGroupField({
   locked,
   rowLabel,
   error,
+  coupleBlocked = false,
   onChange,
 }: {
   index: number;
   value: number;
   locked: boolean;
+  /**
+   * The event lets one runner take several categories, which a couple cannot
+   * share an event with (lib/multi-category.ts MC4): Couple is offered only
+   * to a row already set to it, so it can be moved back to Solo.
+   */
+  coupleBlocked?: boolean;
   /** "category" or "package", for the lock's sentence. */
   rowLabel: string;
   error?: string;
@@ -48,15 +55,16 @@ export default function CategoryGroupField({
         {OPTIONS.map(option => {
           const Icon = option.icon;
           const isSelected = value === option.value;
+          const disabled = locked || (coupleBlocked && option.value === COUPLE_GROUP_SIZE && !isSelected);
           return (
             <label
               key={option.value}
               className={`relative flex min-h-11 flex-col gap-1 rounded-panel border px-2 py-3 sm:px-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-blue ${
-                locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
               } ${
                 isSelected
                   ? 'border-accent-blue bg-accent-blue/10'
-                  : `border-[var(--dash-border)] bg-[var(--ink-02)] ${locked ? '' : 'hover:border-[var(--ink-20)]'}`
+                  : `border-[var(--dash-border)] bg-[var(--ink-02)] ${disabled ? '' : 'hover:border-[var(--ink-20)]'}`
               }`}
             >
               <input
@@ -66,7 +74,7 @@ export default function CategoryGroupField({
                 name={`category-${index}-groupSize`}
                 value={option.value}
                 checked={isSelected}
-                disabled={locked}
+                disabled={disabled}
                 onChange={() => onChange(option.value)}
                 className="sr-only"
               />
@@ -80,6 +88,11 @@ export default function CategoryGroupField({
         })}
       </div>
       <FieldError id={errorId} message={error} />
+      {coupleBlocked && !locked && (
+        <p className="text-xs opacity-70 mt-2 mb-0">
+          Couple is not available while Several Categories Per Runner is on (Registration &amp; Fees).
+        </p>
+      )}
       {locked && (
         <p className="flex items-start gap-2 text-xs opacity-70 mt-2 mb-0">
           <Lock size={14} aria-hidden="true" className="shrink-0 mt-0.5" />

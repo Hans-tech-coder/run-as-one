@@ -4,7 +4,8 @@ import { CLOSED_NOW_SQL } from '@/lib/bib-medal';
 import { coupleChangeError, isCouple } from '@/lib/category-group';
 import { lockEventRow } from '@/lib/registration-gate';
 import { takenSlotsByCategory } from '@/lib/slot-holds';
-import { findLiveMatches } from '@/lib/runner-match';
+import { CATEGORY_CHANGE_STATUSES } from '@/lib/category-change';
+import { findLiveMatches, liveOrderWhere, runnerKey } from '@/lib/runner-match';
 import {
   CategoryChangeRefused,
   readRunnerContext,
@@ -70,29 +71,57 @@ export async function claimSeat(tx: Prisma.TransactionClient, to: Pick<CategoryR
 }
 
 /**
- * MC2 on a category change (lib/multi-category.ts): on a multi-category event
- * one person may hold several categories, each its own row, so a runner is
- * never moved into one the same person already holds on a live order — this
- * order's other rows included. Asked when a change is opened, under the event
- * and runner locks; on every other event it asks nothing.
+ * MC2 on a category change (lib/multi-category.ts): one person may hold
+ * several categories, each its own row, so a runner is never moved into one
+ * the same person already holds on a live order — this order's other rows
+ * included — nor into one another of their rows is already waiting to be
+ * upgraded into (an open AWAITING_PAYMENT change). Asked under the event and
+ * runner locks both when a change is opened and when it is applied, since a
+ * payment can land long after the change was opened.
+ *
+ * Asked on every event, not only one with `multiCategory` on: the setting can
+ * be turned off after multi-category orders were taken, and on an ordinary
+ * event the same person in the target category is a duplicate anyway. The
+ * runner's own row never conflicts with itself.
  */
 export async function assertCategoryNotHeld(
   tx: Prisma.TransactionClient,
   ctx: RunnerContext,
   to: Pick<CategoryRow, 'id' | 'name'>,
 ) {
-  if (!ctx.event.multiCategory) return;
+  const who = `${ctx.runner.firstName} ${ctx.runner.lastName}`;
   const matches = await findLiveMatches(
     tx,
     ctx.event.id,
     [{ ...ctx.runner, categoryId: to.id }],
-    { perCategory: true },
+    { perCategory: true, excludeRunnerId: ctx.runner.id },
   );
   const held = [...matches.values()].flat();
   if (held.length > 0) {
     throw new CategoryChangeRefused(
       409,
-      `${ctx.runner.firstName} ${ctx.runner.lastName} already has ${to.name} (${held.map(m => m.orderRef).join(', ')}). Pick a category they do not hold yet.`,
+      `${who} already has ${to.name} (${held.map(m => m.orderRef).join(', ')}). Pick a category they do not hold yet.`,
+    );
+  }
+
+  const birthdate = ctx.runner.birthdate.trim();
+  if (!birthdate) return;
+  const key = runnerKey(ctx.runner);
+  const pending = await tx.categoryChange.findMany({
+    where: {
+      eventId: ctx.event.id,
+      toCategoryId: to.id,
+      status: CATEGORY_CHANGE_STATUSES.AWAITING_PAYMENT,
+      runnerId: { not: ctx.runner.id },
+      runner: { deletedAt: null, birthdate, registration: liveOrderWhere() },
+    },
+    select: { changeRef: true, runner: { select: { firstName: true, lastName: true, birthdate: true } } },
+  });
+  const waiting = pending.filter(change => runnerKey(change.runner) === key);
+  if (waiting.length > 0) {
+    throw new CategoryChangeRefused(
+      409,
+      `${who} is already waiting to move into ${to.name} (${waiting.map(c => c.changeRef).join(', ')}). Settle that change first, or pick another category.`,
     );
   }
 }

@@ -23,6 +23,7 @@ export default function RegistrationFeesPanel({
   draft,
   onChange,
   adminFeeHint,
+  hasCoupleCategory = false,
 }: {
   draft: Pick<
     EventFormDraft,
@@ -39,6 +40,8 @@ export default function RegistrationFeesPanel({
   >;
   onChange: (patch: Partial<EventFormDraft>) => void;
   adminFeeHint?: React.ReactNode;
+  /** A category is set to Couple, so Several Categories Per Runner stays off (MC4). */
+  hasCoupleCategory?: boolean;
 }) {
   return (
     <div className="admin-panel">
@@ -85,7 +88,7 @@ export default function RegistrationFeesPanel({
             onChange={next => onChange({ consentWaiver: next })}
           />
           <CategoryChangeSettings draft={draft} onChange={onChange} />
-          <MultiCategoryField draft={draft} onChange={onChange} />
+          <MultiCategoryField draft={draft} onChange={onChange} hasCoupleCategory={hasCoupleCategory} />
         </div>
       </div>
     </div>

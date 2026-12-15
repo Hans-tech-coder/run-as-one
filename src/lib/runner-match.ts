@@ -53,6 +53,15 @@ function runnerCategoryKey(r: RunnerIdentity & { categoryId?: unknown }): string
   return `${runnerKey(r)}|${String(r.categoryId ?? '')}`;
 }
 
+/**
+ * The key `findLiveMatches` returns its map under: person only (M1), or
+ * person + category on a multi-category event (M6). Every reader of that map
+ * must key the same way it asked for.
+ */
+export function matchKey(r: RunnerIdentity & { categoryId?: unknown }, perCategory = false): string {
+  return perCategory ? runnerCategoryKey(r) : runnerKey(r);
+}
+
 /** M2 as a `Registration` where. */
 export function liveOrderWhere(): Prisma.RegistrationWhereInput {
   return { deletedAt: null, OR: [{ status: 'PAID' }, awaitingVerificationWhere()] };
@@ -71,9 +80,12 @@ export async function findLiveMatches(
   runners: (RunnerIdentity & { categoryId?: unknown })[],
   {
     excludeRegistrationId,
+    excludeRunnerId,
     perCategory = false,
   }: {
     excludeRegistrationId?: string;
+    /** One runner row never counted as a match for itself (a category change). */
+    excludeRunnerId?: string;
     /** M6: key the result by runner and category (`runnerCategoryKey`). */
     perCategory?: boolean;
   } = {},
@@ -87,6 +99,7 @@ export async function findLiveMatches(
   const rows = await client.runner.findMany({
     where: {
       deletedAt: null,
+      ...(excludeRunnerId ? { id: { not: excludeRunnerId } } : {}),
       birthdate: { in: birthdates },
       registration: {
         ...liveOrderWhere(),
@@ -127,15 +140,17 @@ export type Coverage = { covered: number; total: number; byOrderRefs: string[] }
  * (M3). Orders with no covered runner are left out.
  */
 export function coverage(
-  orders: { id: string; runners: RunnerIdentity[] }[],
+  orders: { id: string; runners: (RunnerIdentity & { categoryId?: unknown })[] }[],
   matches: Map<string, LiveMatch[]>,
+  /** M6: `matches` was built with `perCategory` (`Event.multiCategory`). */
+  { perCategory = false }: { perCategory?: boolean } = {},
 ): Map<string, Coverage> {
   const out = new Map<string, Coverage>();
   for (const order of orders) {
     let covered = 0;
     const refs = new Set<string>();
     for (const runner of order.runners) {
-      const others = (matches.get(runnerKey(runner)) ?? []).filter((m) => m.registrationId !== order.id);
+      const others = (matches.get(matchKey(runner, perCategory)) ?? []).filter((m) => m.registrationId !== order.id);
       if (others.length === 0) continue;
       covered += 1;
       for (const m of others) refs.add(m.orderRef);

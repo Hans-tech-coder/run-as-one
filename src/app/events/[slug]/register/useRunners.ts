@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { useAlert } from "@/components/ui/AlertProvider";
 import { COUPLE_GROUP_SIZE, coupleSwitchPrompt, isCouple } from "@/lib/category-group";
-import { picksAllowedIn, withRaceSizeFilled, type AddOnPick, type PublicAddOn } from "@/lib/add-ons";
+import {
+  assignPicksToCategories,
+  picksAllowedIn,
+  withRaceSizeFilled,
+  type AddOnPick,
+  type PublicAddOn,
+} from "@/lib/add-ons";
 import { sellsPackages } from "@/lib/event-type";
 import { needsGuardianConsent } from "@/lib/minor-consent";
 import { MAX_RUNNERS_PER_ORDER } from "@/lib/order-size";
@@ -156,16 +162,31 @@ export function useRunners({
   initial: () => Participant[];
 }) {
   const { confirm } = useAlert();
+  const multi = event.multiCategory === true;
+
+  /**
+   * On a multi-category order, the person's one shirt size on each row whose
+   * category has something to wear (or has no category yet), and none on a
+   * row whose category has nothing to size — so a no-shirt row never ships a
+   * size and a wearable row never ships a blank one.
+   */
+  const sizeFor = (categoryId: string, size: string) =>
+    !categoryId || categoryNeedsShirtSize(findCategory(event.categories, categoryId)) ? size : "";
+  const withPersonSize = (rows: Participant[]) => {
+    const size = rows.find((p) => p.singletSize)?.singletSize ?? "";
+    return rows.map((p) => ({ ...p, singletSize: sizeFor(p.categoryId, size) }));
+  };
+
   const [participants, setParticipants] = useState<Participant[]>(() => {
     // Runner 1 may arrive with a couple already chosen: the row they clicked on
     // the event page, or the only option still open.
     const runners = initial();
+    if (multi) return withPersonSize(runners);
     return isCouple(event.categories.find((c) => c.id === runners[0]?.categoryId))
       ? asCouple(runners)
       : runners;
   });
 
-  const multi = event.multiCategory === true;
   /** Which rows a person's edit writes to: this one, or every row (`multi`). */
   const touches = (i: number, index: number) => multi || i === index;
 
@@ -197,9 +218,9 @@ export function useRunners({
       prev.map((p, i) => {
         if (!touches(i, index)) return p;
         // A shirt add-on picked before the race size takes that size too.
-        return field === "singletSize"
-          ? { ...p, ...patch, addOns: withRaceSizeFilled(p.addOns, event.addOns ?? [], value) }
-          : { ...p, ...patch };
+        if (field !== "singletSize") return { ...p, ...patch };
+        const size = multi ? sizeFor(p.categoryId, value) : value;
+        return { ...p, singletSize: size, addOns: withRaceSizeFilled(p.addOns, event.addOns ?? [], value) };
       }),
     );
   };
@@ -324,33 +345,64 @@ export function useRunners({
   };
 
   /**
+   * A multi-category person's add-on picks laid back onto their rows: each on
+   * the first row whose category is offered it, because the checkout checks a
+   * pick against its own row's category (assignPicksToCategories). With no
+   * category picked the one row keeps them all until one is.
+   */
+  const spreadPicks = (rows: Participant[], picks: AddOnPick[]) => {
+    const ids = rows.map((p) => p.categoryId);
+    if (!ids.some(Boolean)) return { rows: rows.map((p, i) => ({ ...p, addOns: i === 0 ? picks : [] })), dropped: [] };
+    const { byRow, dropped } = assignPicksToCategories(picks, event.addOns ?? [], ids);
+    return { rows: rows.map((p, i) => ({ ...p, addOns: byRow[i] })), dropped };
+  };
+
+  /**
    * A multi-category pick: ticks or unticks one category. Rows are rebuilt in
    * the order picked, each a copy of Runner 1 (the person) in its category; a
-   * row already there keeps its id, so React keeps its key. Add-ons stay on
-   * the first row only — they are the person's, not each category's. The last
-   * category unticked leaves the one row with nothing picked.
+   * row already there keeps its id, so React keeps its key. The person's shirt
+   * size goes on each row that needs one (`withPersonSize`), and their add-ons
+   * are spread over the rows again (`spreadPicks`); one no remaining category
+   * is offered is dropped and the card says so. The last category unticked
+   * leaves the one row with nothing picked.
    */
   const toggleCategory = (categoryId: string) => {
-    setParticipants((prev) => {
+    const build = (prev: Participant[]) => {
       const person = prev[0];
+      const picks = prev.flatMap((p) => p.addOns);
       const picked = prev.map((p) => p.categoryId).filter(Boolean);
       const next = picked.includes(categoryId)
         ? picked.filter((id) => id !== categoryId)
         : [...picked, categoryId];
-      if (next.length === 0) return [{ ...person, categoryId: "" }];
       const freshId = Math.max(Date.now(), ...prev.map((p) => (Number(p.id) || 0) + 1));
-      return next.map((id, i) => ({
+      const size = prev.find((p) => p.singletSize)?.singletSize ?? "";
+      const rows: Participant[] = (next.length === 0 ? [""] : next).map((id, i) => ({
         ...person,
         id: i === 0 ? person.id : prev.find((p) => p.categoryId === id && p !== person)?.id ?? freshId + i,
         categoryId: id,
-        addOns: i === 0 ? person.addOns : [],
+        singletSize: sizeFor(id, size),
+        addOns: [],
       }));
+      return spreadPicks(rows, picks);
+    };
+    setParticipants((prev) => build(prev).rows);
+    const personId = participants[0]?.id;
+    const notice = droppedAddOnsNotice(build(participants).dropped, sellsPackages(event) ? "package" : "category");
+    setAddOnNotices((prev) => {
+      const next = { ...prev };
+      if (notice) next[personId] = notice;
+      else delete next[personId];
+      return next;
     });
   };
 
   const handleAddOnsChange = (index: number, picks: AddOnPick[]) => {
     const runnerId = participants[index].id;
-    setParticipants((prev) => prev.map((p, i) => (i === index ? { ...p, addOns: picks } : p)));
+    setParticipants((prev) =>
+      // On a multi-category order the card edits the person's picks, which
+      // go back onto the rows whose categories are offered them.
+      multi ? spreadPicks(prev, picks).rows : prev.map((p, i) => (i === index ? { ...p, addOns: picks } : p)),
+    );
     setAddOnNotices((prev) => {
       if (!(runnerId in prev)) return prev;
       const next = { ...prev };

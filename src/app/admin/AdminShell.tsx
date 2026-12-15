@@ -26,6 +26,7 @@ import { DashboardNavProvider } from './dashboard-nav';
 import { isBarePath } from './bare-paths';
 import { isInquiryPath } from '@/lib/site-look';
 import AuthPaperFrame from './AuthPaperFrame';
+import { clearKitClaimOnLogout } from './events/[id]/kit-claim/kit-claim-store';
 import './Admin.css';
 import './admin-paper.css';
 
@@ -66,6 +67,13 @@ export default function AdminShell({
   const handleLogout = async () => {
     // The session cookie is httpOnly, so only a route can clear it.
     await fetch('/api/auth/logout', { method: 'POST' });
+    // A shared phone keeps no kit-claim roster or desk page for the next
+    // person (kit-claim-store.ts); unsynced releases are kept. Never blocks.
+    try {
+      await clearKitClaimOnLogout();
+    } catch {
+      // Best effort.
+    }
     router.push('/admin/login');
     // And drop the cached layout that still names the person who just left,
     // so the next sign-in in this browser cannot inherit their sidebar.

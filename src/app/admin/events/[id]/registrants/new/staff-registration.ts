@@ -42,6 +42,11 @@ export type StaffEvent = {
   /** Race day, YYYY-MM-DD. */
   date: string;
   eventType: string;
+  /**
+   * One runner may hold several categories (`Event.multiCategory`, MC3): the
+   * platform fee is then charged per person, so the quote needs who is who.
+   */
+  multiCategory: boolean;
   /** Only the options open now; sold-out ones are left out. */
   categories: StaffCategory[];
   /** The one open option, preselected for every new runner; empty while two or more are open. */

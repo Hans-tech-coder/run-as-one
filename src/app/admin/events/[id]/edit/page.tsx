@@ -13,7 +13,7 @@ import {
 } from '../../registration-opening';
 import EventOptionsPanel from '../../EventOptionsPanel';
 import AddOnsPanel from '../../AddOnsPanel';
-import type { CategoryGroupFault } from '@/lib/category-group';
+import { isCouple, type CategoryGroupFault } from '@/lib/category-group';
 import { blankCategory, type CategoryDraft } from '../../category-draft';
 import type { BibMedalFault } from '@/lib/bib-medal';
 import { DEFAULT_EVENT_TYPE, type EventType } from '@/lib/event-type';
@@ -333,6 +333,7 @@ export default function EditEventPage({ params }: { params: Promise<{ id: string
             resultsOnly={resultsOnly}
             bibMedalFault={bibMedalFault}
             categoryGroupFault={categoryGroupFault}
+            multiCategory={formData.multiCategory}
           />
 
           {/* Everything about selling an entry. A results-only event sells
@@ -361,7 +362,7 @@ export default function EditEventPage({ params }: { params: Promise<{ id: string
                 deliveryError={deliveryError}
               />
 
-              <RegistrationFeesPanel draft={formData} onChange={patchForm} />
+              <RegistrationFeesPanel draft={formData} onChange={patchForm} hasCoupleCategory={categories.some(isCouple)} />
 
               <PublishingPanel
                 publish={publishDraft(publishAt)}

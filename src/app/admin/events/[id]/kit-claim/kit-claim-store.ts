@@ -93,3 +93,36 @@ export function currentClaims(desk: DeskRecord): Map<string, LocalClaim> {
   }
   return claims;
 }
+
+/**
+ * On an explicit Log Out (AdminShell), what this phone keeps for the desk is
+ * wiped so the next person on a shared phone cannot read it offline: every
+ * race's roster (runner names, kit codes, order refs, sizes) and the desk
+ * pages the service worker kept (public/kit-claim-sw.js). A race with releases
+ * not yet synced keeps its record, since dropping it would lose kits already
+ * handed over; the page copies then stay too, so that desk can still open
+ * offline and sync later. Best effort: a failure here never stops the log out.
+ */
+export async function clearKitClaimOnLogout(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  // Opening creates the database, so a browser that never ran the desk is
+  // left alone where the browser can say which databases exist.
+  if (typeof indexedDB.databases === 'function') {
+    const names = (await indexedDB.databases()).map(info => info.name);
+    if (!names.includes(DB_NAME)) return;
+  }
+  const keys = await run<IDBValidKey[]>('readonly', store => store.getAllKeys());
+  let unsynced = false;
+  for (const key of keys) {
+    if (typeof key !== 'string' || !key.startsWith('desk:')) continue;
+    const desk = await run<DeskRecord | undefined>('readonly', store => store.get(key));
+    if (desk && desk.queue.length > 0) {
+      unsynced = true;
+      continue;
+    }
+    await run('readwrite', store => store.delete(key));
+  }
+  if (unsynced || typeof window === 'undefined' || !('caches' in window)) return;
+  const names = await window.caches.keys();
+  await Promise.all(names.filter(name => name.startsWith('rao-kit-claim-')).map(name => window.caches.delete(name)));
+}

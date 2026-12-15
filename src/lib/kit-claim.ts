@@ -28,7 +28,7 @@ import 'server-only';
 import { Prisma } from '@prisma/client';
 import prisma from './db';
 import { can, type Actor } from './actor';
-import { LOGISTICS_METHODS } from './registration-codes';
+import { LOGISTICS_METHODS, asLogisticsMethod } from './registration-codes';
 import { needsGuardianConsent } from './minor-consent';
 import { chartSize } from './client-race-report';
 
@@ -116,7 +116,7 @@ export async function readKitRoster(event: { id: string; date: string }): Promis
       code: order.kitCode,
       orderRef: order.orderRef,
       contact: order.customerName,
-      delivery: order.logisticsMethod === LOGISTICS_METHODS.DELIVERY,
+      delivery: asLogisticsMethod(order.logisticsMethod) === LOGISTICS_METHODS.DELIVERY,
       runners: order.runners.map(runner => ({
         id: runner.id,
         name: `${runner.firstName} ${runner.lastName}`.trim(),
@@ -232,7 +232,9 @@ export async function applyKitActions(
         }
         // A runner gone from the race still gets its row when it exists, so
         // the trail shows the attempt; one that never existed cannot (FK).
-        if (runner || (await tx.runner.count({ where: { id: action.runnerId } })) > 0) {
+        // Only a runner of this event: a row naming another event's runner
+        // would block deleting that event (KitClaim's ON DELETE RESTRICT).
+        if (runner || (await tx.runner.count({ where: { id: action.runnerId, registration: { eventId } } })) > 0) {
           await tx.kitClaim.create({
             data: {
               id: action.id,

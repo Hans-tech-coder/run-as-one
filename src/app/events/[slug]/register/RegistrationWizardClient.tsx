@@ -55,6 +55,7 @@ import {
   runnerFieldId,
   summarizeRunners,
   validateRunners,
+  onePersonView,
   type RunnerField,
 } from "./validation";
 import { useStepReveal } from "./useStepReveal";
@@ -379,9 +380,9 @@ export default function RegistrationWizardClient({
   const runnerErrors = useMemo(
     () => validateRunners(
         // Every row of a multi-category order is the same person (useRunners.ts),
-        // so Runner 1's answers are the order's; checking each copy would list
-        // the same gap once per category.
-        event.multiCategory ? participants.slice(0, 1) : participants,
+        // so they are checked once, as that person (onePersonView): checking
+        // each copy would list the same gap once per category.
+        event.multiCategory ? onePersonView(participants) : participants,
         event,
       ),
     [participants, event],
@@ -419,7 +420,7 @@ export default function RegistrationWizardClient({
       // progress to reassure anyone about, and listing all nine gaps is only
       // the form read back to them — so point at the first step instead.
       const untouched = nothingAnsweredYet(
-        event.multiCategory ? participants.slice(0, 1) : participants,
+        event.multiCategory ? onePersonView(participants) : participants,
         runnerErrors,
         event,
       );
@@ -946,7 +947,7 @@ export default function RegistrationWizardClient({
 
                 {/* A multi-category event shows Runner 1 only: every row is
                     that runner in one category (useRunners.ts). */}
-                {(event.multiCategory ? participants.slice(0, 1) : participants).map((p, idx) => (
+                {(event.multiCategory ? onePersonView(participants) : participants).map((p, idx) => (
                   <RunnerCard
                     key={p.id}
                     event={event}

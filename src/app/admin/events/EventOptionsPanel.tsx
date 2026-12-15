@@ -91,6 +91,7 @@ export default function EventOptionsPanel({
   resultsOnly = false,
   bibMedalFault = null,
   categoryGroupFault = null,
+  multiCategory = false,
 }: {
   eventType: EventType;
   onEventTypeChange: (next: EventType) => void;
@@ -108,6 +109,8 @@ export default function EventOptionsPanel({
   bibMedalFault?: BibMedalFault | null;
   /** The save's refusal of one row's solo-or-couple choice, price or slots. */
   categoryGroupFault?: CategoryGroupFault | null;
+  /** Several Categories Per Runner is on: no row may become a couple (MC4). */
+  multiCategory?: boolean;
 }) {
   const words = wording(eventType);
   const locked = Boolean(lockedReason);
@@ -260,6 +263,7 @@ export default function EventOptionsPanel({
                       locked={row.groupLocked === true}
                       rowLabel={words.rowLabel.toLowerCase()}
                       error={groupFault(idx, 'groupSize')}
+                      coupleBlocked={multiCategory}
                       onChange={groupSize => update(idx, 'groupSize', groupSize)}
                     />
 

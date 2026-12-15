@@ -260,6 +260,20 @@ export function shouldAskShirtSize(
 }
 
 /**
+ * `shouldAskShirtSize` for one runner holding several categories
+ * (lib/multi-category.ts): asked when any picked category has something to
+ * wear, and, with nothing picked yet, when every option does.
+ */
+export function shouldAskShirtSizeForAny(
+  categories: readonly SizableCategory[] | null | undefined,
+  categoryIds: readonly string[]
+): boolean {
+  const picked = categoryIds.filter(Boolean);
+  if (picked.length === 0) return everyCategoryNeedsShirtSize(categories);
+  return picked.some(id => categoryNeedsShirtSize(findCategory(categories, id)));
+}
+
+/**
  * The large-size upcharge owed for one runner, in centavos.
  *
  * Zero unless the runner is actually being sized (a band-only package is never

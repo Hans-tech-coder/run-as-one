@@ -2,14 +2,18 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CameraOff } from 'lucide-react';
+import jsQR from 'jsqr';
 import { normalizeKitCode } from '@/lib/kit-code';
 
 /**
  * The phone's camera reading kit-claim QRs (QR_KIT_CLAIM_PLAN.md D1).
  *
  * The browser's own `BarcodeDetector` where it has one (Chrome on Android),
- * else `jsqr` on a frame drawn to a canvas (iPhone Safari has none). Loaded
- * only when the camera is turned on, so the desk opens without it. A frame is
+ * else `jsqr` on a frame drawn to a canvas (iPhone Safari has none). `jsqr`
+ * is a static import, bundled with this desk's own chunks (no other route
+ * imports this file), so it is cached with them: a phone that opened the desk
+ * online can turn the camera on for the first time at the tent with no signal.
+ * A frame is
  * read five times a second, which is fast enough that nobody waits and slow
  * enough not to heat a phone that runs the desk all morning.
  *
@@ -30,7 +34,6 @@ async function makeDecoder(): Promise<Decoder> {
     const detector = new Detector({ formats: ['qr_code'] });
     return async video => (await detector.detect(video))[0]?.rawValue ?? null;
   }
-  const jsQR = (await import('jsqr')).default;
   return async (video, canvas) => {
     const width = video.videoWidth;
     const height = video.videoHeight;
@@ -130,7 +133,7 @@ export default function KitScanner({ paused, onCode }: { paused: boolean; onCode
       </div>
       <button
         type="button"
-        className="btn-light min-h-11 w-full justify-center gap-2"
+        className="btn-filter min-h-11 w-full justify-center gap-2"
         onClick={() => {
           setError(null);
           setOn(value => !value);

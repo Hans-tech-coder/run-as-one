@@ -303,13 +303,16 @@ export async function readTrackView(scope: TrackScope, requestUrl: string, now: 
 
   const { event } = order;
   const finished = hasFinished(event);
+  // Per-runner refunds leave the order PAID (lib/refund-store.ts), so "every
+  // runner shown was refunded" is read off the runners, not the order.
+  const allRefunded = shown.every(runner => isActiveRefund(runner.refund?.status));
   const [status, pending, results, token] = await Promise.all([
     statusOf(
       {
         ...order,
         removedRunners: order._count.runners,
         // Reads Refunded when everyone shown was, while the order stays PAID.
-        status: shown.every(runner => isActiveRefund(runner.refund?.status)) ? 'REFUNDED' : order.status,
+        status: allRefunded ? 'REFUNDED' : order.status,
       },
       runnersOnOrder,
       requestUrl,
@@ -341,8 +344,10 @@ export async function readTrackView(scope: TrackScope, requestUrl: string, now: 
     },
     status: { ...status, registeredBy },
     kitCode:
+      // No kit to claim once every runner on it was refunded.
       order.status === 'PAID' &&
-      order.logisticsMethod === LOGISTICS_METHODS.PICKUP &&
+      !allRefunded &&
+      asLogisticsMethod(order.logisticsMethod) === LOGISTICS_METHODS.PICKUP &&
       scope.runnerNos === null &&
       !finished
         ? order.kitCode

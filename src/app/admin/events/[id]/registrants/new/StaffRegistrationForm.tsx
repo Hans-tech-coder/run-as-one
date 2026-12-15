@@ -118,13 +118,18 @@ export default function StaffRegistrationForm({
   const setOrder = (patch: Partial<OrderDraft>) => setOrderState(current => ({ ...current, ...patch }));
 
   // What the price depends on, and nothing else, so typing a name never
-  // re-asks the server.
+  // re-asks the server — except on a multi-category race with two or more
+  // cards, where the platform fee is per person (lib/multi-category.ts MC3)
+  // and the server must see who is who to charge it as the save will. A card
+  // with no first name yet stands for its own runner until one is typed.
+  const identify = event.multiCategory && runners.length > 1;
   const priced = useMemo(() => {
-    const participants = toParticipants(runners).map(p => ({
+    const participants = toParticipants(runners).map((p, i) => ({
       categoryId: p.categoryId,
       singletSize: p.singletSize,
       addOns: p.addOns,
       addressProvince: p.addressProvince,
+      ...(identify ? { firstName: p.firstName || String(i), lastName: p.lastName, birthdate: p.birthdate } : {}),
     }));
     return {
       participants,
@@ -133,7 +138,7 @@ export default function StaffRegistrationForm({
       deliveryAddress: deliveryAddressFor(kit, runners),
       promoCode: order.promoCode,
     };
-  }, [runners, kit, order.promoCode]);
+  }, [runners, kit, order.promoCode, identify]);
   const pricedKey = JSON.stringify(priced);
   const allCategorized = priced.participants.every(p => p.categoryId);
   // Also true in the debounce before a request goes out, so Save never sends

@@ -15,7 +15,7 @@ import { categoryChangesByRunner } from '@/lib/category-change-view';
 import { logisticsChangesByOrder } from '@/lib/logistics-change-view';
 import { readEventReceipts } from '@/lib/logistics-receipts';
 import { buildRegistrantRows, type DuplicateRef } from './registrant-rows';
-import { coverage, findLiveMatches, runnerKey } from '@/lib/runner-match';
+import { coverage, findLiveMatches, matchKey } from '@/lib/runner-match';
 import { ADD_ON_LINES_READ } from '@/lib/add-ons';
 import { FIRST_MOVE } from '@/lib/paid-runners';
 import { refundsForEvent } from '@/lib/refund-read';
@@ -173,7 +173,7 @@ export default async function RegistrantsPage({
       runners: {
         where: { deletedAt: null },
         orderBy: { runnerNo: 'asc' },
-        select: { firstName: true, lastName: true, email: true, phone: true, birthdate: true },
+        select: { firstName: true, lastName: true, email: true, phone: true, birthdate: true, categoryId: true },
       },
     },
   });
@@ -181,7 +181,11 @@ export default async function RegistrantsPage({
   // lib/runner-match.ts), for both tabs in one query: the registrants' chip
   // and the unpaid orders already covered by a payment elsewhere.
   const liveRunners = event.registrations.flatMap(reg => reg.runners.filter(r => !r.deletedAt));
-  const matches = await findLiveMatches(prisma, id, [...liveRunners, ...unpaidOrders.flatMap(o => o.runners)]);
+  // M6: on a multi-category event a match is the same person in the same category.
+  const perCategory = event.multiCategory;
+  const matches = await findLiveMatches(prisma, id, [...liveRunners, ...unpaidOrders.flatMap(o => o.runners)], {
+    perCategory,
+  });
   const registrantsHref = (orderRef: string) => `/admin/events/${id}/registrants?search=${encodeURIComponent(orderRef)}`;
   const duplicatesByRunner = new Map<string, DuplicateRef[]>();
   for (const reg of event.registrations) {
@@ -189,7 +193,7 @@ export default async function RegistrantsPage({
     const live = reg.status === 'PAID' || (reg.status === 'PENDING' && isBankTransfer(reg.paymentMethod));
     if (!live) continue;
     for (const runner of reg.runners) {
-      const others = (matches.get(runnerKey(runner)) ?? []).filter(m => m.registrationId !== reg.id);
+      const others = (matches.get(matchKey(runner, perCategory)) ?? []).filter(m => m.registrationId !== reg.id);
       if (others.length > 0) {
         duplicatesByRunner.set(
           runner.id,
@@ -198,7 +202,7 @@ export default async function RegistrantsPage({
       }
     }
   }
-  const covers = coverage(unpaidOrders, matches);
+  const covers = coverage(unpaidOrders, matches, { perCategory });
 
   // One row per live runner, built in registrant-rows.ts, with the category
   // changes each has had (CATEGORY_CHANGE_PLAN.md) read in one query.
