@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useId, useState } from "react";
-import { Check, Maximize2, Minus, Plus } from "lucide-react";
+import React, { useState } from "react";
+import { Check, Maximize2, Plus } from "lucide-react";
 import FieldError from "@/components/ui/FieldError";
 import { formatPesos } from "@/lib/money";
 import { SHIRT_SIZES } from "@/lib/shirt-size";
@@ -14,6 +14,7 @@ import {
   type PublicAddOn,
 } from "@/lib/add-ons";
 import PosterLightbox from "./PosterLightbox";
+import QuantityStepper from "./QuantityStepper";
 import SelectField from "./SelectField";
 import { runnerFieldId } from "./validation";
 
@@ -221,40 +222,6 @@ export default function RunnerAddOns({
           onClose={() => setPosterFor(null)}
         />
       )}
-    </div>
-  );
-}
-
-/** − n + for how many of one item, each button a 44px target. */
-function QuantityStepper({
-  name,
-  value,
-  max,
-  onChange,
-}: {
-  name: string;
-  value: number;
-  max: number;
-  onChange: (next: number) => void;
-}) {
-  const labelId = useId();
-  const step = "w-11 h-11 rounded-control border border-white/15 text-white flex items-center justify-center transition-colors hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed";
-  return (
-    <div className="input-group">
-      <span className="block mb-2 text-sm text-secondary" id={labelId}>
-        Quantity <span className="text-secondary/70">(up to {max})</span>
-      </span>
-      <div role="group" aria-labelledby={labelId} className="flex items-center gap-2">
-        <button type="button" className={step} aria-label={`One fewer ${name}`} disabled={value <= 1} onClick={() => onChange(value - 1)}>
-          <Minus size={16} aria-hidden="true" />
-        </button>
-        <span aria-live="polite" className="min-w-8 text-center font-bold text-white tabular-nums">
-          {value}
-        </span>
-        <button type="button" className={step} aria-label={`One more ${name}`} disabled={value >= max} onClick={() => onChange(value + 1)}>
-          <Plus size={16} aria-hidden="true" />
-        </button>
-      </div>
     </div>
   );
 }

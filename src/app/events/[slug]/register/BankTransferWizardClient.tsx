@@ -138,6 +138,7 @@ export default function BankTransferWizardClient({
     handleAddressChange,
     handleGuardianChange,
     handleCategoryChange,
+    handleCategoryQuantity,
     handleAddOnsChange,
     addParticipants,
     removeParticipant,
@@ -842,6 +843,7 @@ export default function BankTransferWizardClient({
                     fieldAria={fieldAria}
                     onRemove={removeParticipant}
                     onCategoryChange={handleCategoryChange}
+                    onCategoryQuantity={handleCategoryQuantity}
                     onChange={handleParticipantChange}
                     onGuardianChange={handleGuardianChange}
                     onAddressChange={handleAddressChange}

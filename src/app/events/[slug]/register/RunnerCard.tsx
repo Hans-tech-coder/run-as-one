@@ -92,6 +92,7 @@ export default function RunnerCard({
   fieldAria,
   onRemove,
   onCategoryChange,
+  onCategoryQuantity,
   onChange,
   onGuardianChange,
   onAddressChange,
@@ -131,6 +132,8 @@ export default function RunnerCard({
   };
   onRemove: (index: number) => void;
   onCategoryChange: (index: number, categoryId: string) => void;
+  /** How many of a picked category, on a multi-category event. */
+  onCategoryQuantity?: (categoryId: string, count: number) => void;
   onChange: (index: number, field: keyof Participant, value: string) => void;
   onGuardianChange: (index: number, patch: GuardianPatch) => void;
   onAddressChange: (index: number, patch: AddressPatch) => void;
@@ -211,6 +214,7 @@ export default function RunnerCard({
           selectedIds={
             event.multiCategory ? runners.map(r => r.categoryId).filter(Boolean) : undefined
           }
+          onQuantity={onCategoryQuantity}
           salePrices={salePrices}
           onSelect={categoryId =>
             onCategoryChange(index, categoryId)

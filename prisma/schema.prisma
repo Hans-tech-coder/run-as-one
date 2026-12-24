@@ -179,7 +179,7 @@ model Event {
   /// One runner may take several categories in one order, each its own
   /// Runner row with the same identity (MULTI_CATEGORY_PLAN.md, the Declutter
   /// Run). Off on every event but the one that sells that way. The rules —
-  /// one person per such order, no category twice, the platform fee once —
+  /// one person per such order, up to 3 of a category, the platform fee once —
   /// live in src/lib/multi-category.ts.
   multiCategory               Boolean           @default(false)
   /// The race's photo albums, [{ url, label }] in the organizer's order —

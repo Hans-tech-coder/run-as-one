@@ -9,10 +9,13 @@
  *
  * - **MC1 — one person.** An order that repeats a person is that person only;
  *   a group of different people stays one category each (R1, R2).
- * - **MC2 — no category twice.** The same person never takes one category
- *   twice, in this order or on another live order of the event
- *   (`assertRunnersNotRegistered` with `perCategory`). Coming back later for a
- *   different category is a new order and allowed.
+ * - **MC2 — up to `MAX_PER_CATEGORY` of one category, in one order.** The same
+ *   person may take up to `MAX_PER_CATEGORY` of a category in one order (two of the
+ *   same medal), each piece its own row and its own slot. A category they hold
+ *   on another live order is refused whatever the count
+ *   (`assertRunnersNotRegistered` with `perCategory`), so an order placed twice
+ *   by accident is still caught and the limit is per person, not per order.
+ *   Coming back later for a different category is a new order and allowed.
  * - **MC3 — the platform fee once per person** (R5): `feePayerCount`.
  * - **MC4 — no couples** (R2): a couple category is exactly two people, so it
  *   cannot share an event with this setting; the event save refuses the pair
@@ -25,6 +28,9 @@
 
 import type { CategoryGroupFault } from './category-group';
 import { runnerKey } from './runner-key';
+
+/** How many of one category a person may take on a multi-category event (MC2). */
+export const MAX_PER_CATEGORY = 3;
 
 type Posted = { firstName?: unknown; lastName?: unknown; birthdate?: unknown; categoryId?: unknown };
 
@@ -55,14 +61,15 @@ export function participantMultiCategoryError(
   if (people.size > 1) {
     return 'A registration with several categories is for one runner only. Register the other runners as a separate registration.';
   }
-  const seen = new Set<string>();
+  const counts = new Map<string, number>();
   for (const participant of participants) {
     const id = String((participant as Posted | null)?.categoryId ?? '');
-    if (seen.has(id)) {
+    const count = (counts.get(id) ?? 0) + 1;
+    if (count > MAX_PER_CATEGORY) {
       const name = categories.find((category) => category.id === id)?.name ?? 'A category';
-      return `${name} is picked more than once. Each category can be picked only once.`;
+      return `You can take up to ${MAX_PER_CATEGORY} of ${name} per runner. Lower the quantity and try again.`;
     }
-    seen.add(id);
+    counts.set(id, count);
   }
   return undefined;
 }

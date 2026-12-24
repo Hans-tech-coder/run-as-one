@@ -2,6 +2,7 @@
 
 import React from 'react';
 import AdminSwitch from '@/app/admin/AdminSwitch';
+import { MAX_PER_CATEGORY } from '@/lib/multi-category';
 import type { EventFormDraft } from './event-form-draft';
 
 /**
@@ -34,7 +35,7 @@ export default function MultiCategoryField({
       hint={
         blocked
           ? 'Not available while a category is set to Couple. Make every category Solo to turn this on.'
-          : 'One runner may pick more than one category in a single registration, each category at its own price, with the platform fee charged once. Such a registration is for that one runner only, and no category can be picked twice. Couple categories are not allowed with it. Leave it off for an ordinary race.'
+          : `One runner may pick more than one category in a single registration, and up to ${MAX_PER_CATEGORY} of each, every piece at the category's price and using one slot, with the platform fee charged once. Such a registration is for that one runner only. Couple categories are not allowed with it. Leave it off for an ordinary race.`
       }
     />
   );

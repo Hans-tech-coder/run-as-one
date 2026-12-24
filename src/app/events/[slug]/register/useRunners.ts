@@ -12,6 +12,7 @@ import {
 } from "@/lib/add-ons";
 import { sellsPackages } from "@/lib/event-type";
 import { needsGuardianConsent } from "@/lib/minor-consent";
+import { MAX_PER_CATEGORY } from "@/lib/multi-category";
 import { MAX_RUNNERS_PER_ORDER } from "@/lib/order-size";
 import { categoryNeedsShirtSize, findCategory } from "@/lib/shirt-size";
 import { isUppercasedRunnerField, upperCaseAsTyped } from "@/lib/text-case";
@@ -31,7 +32,8 @@ import { droppedAddOnsNotice } from "./useAddOnTotals";
  * **On a multi-category event** (lib/multi-category.ts) the list is one runner
  * in several categories: one row per category picked, every row the same
  * person. The wizard shows Runner 1's card only; a field typed there is written
- * to every row, and a category picked toggles a row (`toggleCategory`). So
+ * to every row, and a category picked toggles its rows, as many as the quantity
+ * chosen (`setCategoryCount`). So
  * pricing, checking and sending the list need nothing new: each row is one
  * category at its own price, as the checkout expects.
  */
@@ -305,7 +307,7 @@ export function useRunners({
    */
   const handleCategoryChange = async (index: number, categoryId: string) => {
     if (multi) {
-      toggleCategory(categoryId);
+      setCategoryCount(categoryId, (current) => (current > 0 ? 0 : 1));
       return;
     }
     const target = event.categories.find((c) => c.id === categoryId);
@@ -358,27 +360,38 @@ export function useRunners({
   };
 
   /**
-   * A multi-category pick: ticks or unticks one category. Rows are rebuilt in
-   * the order picked, each a copy of Runner 1 (the person) in its category; a
-   * row already there keeps its id, so React keeps its key. The person's shirt
+   * A multi-category pick: how many of one category the person takes, 0 to
+   * untick it. One row per piece, clamped to `MAX_PER_CATEGORY` and to what the
+   * order has room for (lib/order-size.ts). Rows are rebuilt in the order
+   * picked, a category's pieces together, each a copy of Runner 1 (the person);
+   * a row already there keeps its id, so React keeps its key. The person's shirt
    * size goes on each row that needs one (`withPersonSize`), and their add-ons
    * are spread over the rows again (`spreadPicks`); one no remaining category
    * is offered is dropped and the card says so. The last category unticked
    * leaves the one row with nothing picked.
    */
-  const toggleCategory = (categoryId: string) => {
+  const setCategoryCount = (categoryId: string, countFrom: (current: number) => number) => {
     const build = (prev: Participant[]) => {
       const person = prev[0];
       const picks = prev.flatMap((p) => p.addOns);
       const picked = prev.map((p) => p.categoryId).filter(Boolean);
-      const next = picked.includes(categoryId)
-        ? picked.filter((id) => id !== categoryId)
-        : [...picked, categoryId];
+      const countOf = (id: string) => picked.filter((pickedId) => pickedId === id).length;
+      const room = MAX_RUNNERS_PER_ORDER - (picked.length - countOf(categoryId));
+      const count = Math.max(0, Math.min(countFrom(countOf(categoryId)), MAX_PER_CATEGORY, room));
+      const next = [...new Set([...picked, categoryId])].flatMap((id) =>
+        Array<string>(id === categoryId ? count : countOf(id)).fill(id),
+      );
+      // Each row's id is handed out once, so two of one category never share it.
+      const spare = prev.slice(1);
+      const keptId = (id: string) => {
+        const at = spare.findIndex((p) => p.categoryId === id);
+        return at < 0 ? undefined : spare.splice(at, 1)[0].id;
+      };
       const freshId = Math.max(Date.now(), ...prev.map((p) => (Number(p.id) || 0) + 1));
       const size = prev.find((p) => p.singletSize)?.singletSize ?? "";
       const rows: Participant[] = (next.length === 0 ? [""] : next).map((id, i) => ({
         ...person,
-        id: i === 0 ? person.id : prev.find((p) => p.categoryId === id && p !== person)?.id ?? freshId + i,
+        id: i === 0 ? person.id : keptId(id) ?? freshId + i,
         categoryId: id,
         singletSize: sizeFor(id, size),
         addOns: [],
@@ -482,6 +495,8 @@ export function useRunners({
     handleAddressChange,
     handleGuardianChange,
     handleCategoryChange,
+    /** The quantity of one picked category, on a multi-category event only. */
+    handleCategoryQuantity: (categoryId: string, count: number) => setCategoryCount(categoryId, () => count),
     handleAddOnsChange,
     addParticipants,
     removeParticipant,

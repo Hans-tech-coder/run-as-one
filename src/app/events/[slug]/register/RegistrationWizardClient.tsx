@@ -126,6 +126,7 @@ export default function RegistrationWizardClient({
     handleAddressChange,
     handleGuardianChange,
     handleCategoryChange,
+    handleCategoryQuantity,
     handleAddOnsChange,
     addParticipants,
     removeParticipant,
@@ -964,6 +965,7 @@ export default function RegistrationWizardClient({
                     fieldAria={fieldAria}
                     onRemove={removeParticipant}
                     onCategoryChange={handleCategoryChange}
+                    onCategoryQuantity={handleCategoryQuantity}
                     onChange={handleParticipantChange}
                     onGuardianChange={handleGuardianChange}
                     onAddressChange={handleAddressChange}

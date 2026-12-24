@@ -16,8 +16,8 @@
  *    every runner's
  *    first and last name, as text with something in it (the forms require
  *    both, a direct post does not have to); on a multi-category event, an
- *    order that repeats a person is that person only, no category twice
- *    (lib/multi-category.ts);
+ *    order that repeats a person is that person only, with at most
+ *    MAX_PER_CATEGORY of one category (lib/multi-category.ts);
  * 4. a guardian for every runner 12 or under on race day (lib/minor-consent.ts);
  * 5. every runner's home address (lib/runner-address.ts);
  * 6. the race already held → 409;

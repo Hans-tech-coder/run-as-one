@@ -80,6 +80,17 @@ export default function OrderSummary({
     ? participants.reduce((sum, _p, idx) => sum + chargedRunnerPrice(discount, idx, couple.price), 0)
     : 0;
 
+  // Two of one category are one line, "RNR 2026 × 2", at what both cost.
+  const lines = participants.map((p, idx) => ({ ...p, rows: [idx] }));
+  const summaryLines = !multiCategory
+    ? lines
+    : lines.reduce<typeof lines>((merged, line) => {
+        const same = merged.find((m) => m.categoryId && m.categoryId === line.categoryId);
+        if (same) same.rows.push(...line.rows);
+        else merged.push(line);
+        return merged;
+      }, []);
+
   return (
     <div className="order-summary mt-6 bg-black/40 rounded-panel p-4 sm:p-6 border border-white/5">
       <h4 className="mb-4 text-white font-bold tracking-wide uppercase text-sm">
@@ -103,19 +114,25 @@ export default function OrderSummary({
             </div>
           </div>
         )}
-        {!couple && participants.map((p, idx) => {
+        {!couple && summaryLines.map((p) => {
+          const { rows } = p;
           const cat = categories.find((c) => c.id === p.categoryId);
           // A sale is a price, not a deduction (AppliedDiscount.pricedIn in
           // lib/discount.ts): the runner's line already says what they pay.
-          const charged = cat ? chargedRunnerPrice(discount, idx, cat.price) : 0;
+          const charged = cat
+            ? rows.reduce((sum, idx) => sum + chargedRunnerPrice(discount, idx, cat.price), 0)
+            : 0;
+          const listed = cat ? cat.price * rows.length : 0;
           return (
             <div key={p.id} className="flex justify-between items-start gap-3 text-sm">
               <div className="min-w-0">
                 <div className="text-white flex items-center gap-2">
-                  {multiCategory ? (cat ? cat.name : "No category yet") : `Runner ${idx + 1}`}
+                  {multiCategory
+                    ? cat ? `${cat.name}${rows.length > 1 ? ` × ${rows.length}` : ""}` : "No category yet"
+                    : `Runner ${rows[0] + 1}`}
                   {/* Which person the group deal made free, on their own row,
                       so the deduction below lands on someone visible. */}
-                  {freeRunners.has(idx) && (
+                  {rows.every((idx) => freeRunners.has(idx)) && (
                     <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-400 bg-emerald-400/10 rounded-chip px-1.5 py-0.5">
                       Free
                     </span>
@@ -131,9 +148,9 @@ export default function OrderSummary({
                 <div className="font-semibold text-white">
                   {cat ? `₱${formatPesos(charged)}` : <span className="text-secondary">—</span>}
                 </div>
-                {cat && charged < cat.price && (
+                {cat && charged < listed && (
                   <div className="text-xs text-secondary line-through">
-                    ₱{formatPesos(cat.price)}
+                    ₱{formatPesos(listed)}
                   </div>
                 )}
               </div>

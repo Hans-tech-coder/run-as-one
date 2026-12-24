@@ -26,11 +26,13 @@
  * - **M6 — per category on a multi-category event** (lib/multi-category.ts
  *   MC2). There one person may hold several categories, so "already
  *   registered" means the same person *in the same category*: the checkout
- *   passes `perCategory` and the key gains the category id.
+ *   passes `perCategory` and the key gains the category id. Within the order
+ *   being placed, up to `MAX_PER_CATEGORY` rows may share that key.
  */
 
 import type { Prisma } from '@prisma/client';
 import type db from '@/lib/db';
+import { MAX_PER_CATEGORY } from '@/lib/multi-category';
 import { awaitingVerificationWhere } from '@/lib/pending-expiry';
 import { runnerKey, type RunnerIdentity } from '@/lib/runner-key';
 
@@ -202,12 +204,14 @@ export async function assertRunnersNotRegistered(
   const runnerName = (r: RunnerIdentity) =>
     `${String(r.firstName ?? '').trim()} ${String(r.lastName ?? '').trim()}`.replace(/\s+/g, ' ').toUpperCase();
   // The same person twice in one group is the same double entry (M3) — or,
-  // on a multi-category event, the same person in the same category (M6).
-  const seen = new Set<string>();
+  // on a multi-category event, more of one category than a person may take (M6).
+  const limit = perCategory ? MAX_PER_CATEGORY : 1;
+  const seen = new Map<string, number>();
   for (const runner of runners) {
     const key = keyOf(runner);
-    if (seen.has(key)) throw new RunnerAlreadyRegisteredError(runnerName(runner), [], true);
-    seen.add(key);
+    const count = (seen.get(key) ?? 0) + 1;
+    if (count > limit) throw new RunnerAlreadyRegisteredError(runnerName(runner), [], true);
+    seen.set(key, count);
   }
   const matches = await findLiveMatches(client, eventId, runners, { perCategory });
   for (const runner of runners) {

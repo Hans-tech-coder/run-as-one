@@ -6,7 +6,10 @@ import CategoryPrice from '@/components/CategoryPrice';
 import { CategorySalePrice } from '@/lib/discount';
 import { COUPLE_PRICE_LABEL, entriesLeftLabel, groupSizeOf, isCouple, unitPrice } from '@/lib/category-group';
 import { sellsPackages } from '@/lib/event-type';
+import { MAX_PER_CATEGORY } from '@/lib/multi-category';
+import { MAX_RUNNERS_PER_ORDER } from '@/lib/order-size';
 import PosterLightbox from './PosterLightbox';
+import QuantityStepper from './QuantityStepper';
 import FieldError from '@/components/ui/FieldError';
 
 /**
@@ -49,7 +52,10 @@ import FieldError from '@/components/ui/FieldError';
  *
  * `selectedIds` turns it into a pick-several list (checkboxes) for an event
  * where one runner takes several categories (lib/multi-category.ts, the
- * Declutter Run); `onSelect` then toggles the option it names.
+ * Declutter Run); `onSelect` then toggles the option it names. An id listed
+ * twice is two of that option, and a ticked row carries a quantity stepper
+ * (`onQuantity`), capped by the per-runner limit, the slots left and the room
+ * left on the order.
  */
 export default function CategoryPicker({
   event,
@@ -59,11 +65,14 @@ export default function CategoryPicker({
   id,
   error,
   selectedIds,
+  onQuantity,
 }: {
   event: { eventType?: unknown; categories: any[] };
   selectedId: string;
   /** Several picked (a multi-category event): every ticked option's id. */
   selectedIds?: string[];
+  /** Sets how many of a ticked option, 1 or more. */
+  onQuantity?: (categoryId: string, count: number) => void;
   onSelect: (categoryId: string) => void;
   /**
    * The options an automatic promotion has repriced, keyed by category, from
@@ -119,7 +128,13 @@ export default function CategoryPicker({
 
         {multiple && (
           <p className="-mt-1 mb-3 text-sm text-secondary">
-            {`Pick as many as you like. Each ${packages ? 'package' : 'category'} is priced on its own.`}
+            {`Pick as many as you like, up to ${MAX_PER_CATEGORY} of each ${packages ? 'package' : 'category'}.`}
+          </p>
+        )}
+
+        {multiple && selectedIds.length >= MAX_RUNNERS_PER_ORDER && (
+          <p role="status" className="-mt-1 mb-3 text-sm text-accent-orange">
+            {`That's ${MAX_RUNNERS_PER_ORDER} pieces, the most one registration can hold. Lower a quantity to pick another.`}
           </p>
         )}
 
@@ -148,6 +163,12 @@ export default function CategoryPicker({
           // event with no caps sets neither, and every row behaves as before.
           const isFull = Boolean(cat.isFull);
           const slotsLeft: number | null = cat.isLastCall ? cat.slotsLeft : null;
+          // What the stepper may go up to: the rule, or less when few slots
+          // or little room on the order remain.
+          const quantity = multiple ? selectedIds.filter((pickedId) => pickedId === cat.id).length : 0;
+          const roomOnOrder = multiple ? MAX_RUNNERS_PER_ORDER - (selectedIds.length - quantity) : 0;
+          const mostAllowed = Math.min(MAX_PER_CATEGORY, cat.slotsLeft ?? MAX_PER_CATEGORY, roomOnOrder);
+          const orderFull = multiple && !isSelected && roomOnOrder < 1;
           return (
             <div
               key={cat.id}
@@ -202,7 +223,7 @@ export default function CategoryPicker({
                     /* Disabled rather than merely styled: the row is still
                        reachable by keyboard, and a full option must refuse the
                        press there too. */
-                    disabled={isFull}
+                    disabled={isFull || orderFull}
                     onChange={() => onSelect(cat.id)}
                   />
                   {/* Top-aligned on a phone so it sits level with the first
@@ -281,6 +302,19 @@ export default function CategoryPicker({
                     }`}
                   />
                 </label>
+
+                {multiple && isSelected && onQuantity && (
+                  <div className="relative z-10 mt-1 mb-1 w-fit sm:ml-8">
+                    <QuantityStepper
+                      inline
+                      name={cat.name}
+                      value={quantity}
+                      max={mostAllowed}
+                      limit={MAX_PER_CATEGORY}
+                      onChange={(next) => onQuantity(cat.id, next)}
+                    />
+                  </div>
+                )}
 
                 {/* A phone gets the poster thumbnail as the one way in: it
                     already opens the same lightbox and carries the expand
