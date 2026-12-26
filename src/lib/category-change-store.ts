@@ -26,8 +26,8 @@ import { assertCategoryNotHeld, claimSeat, lockChange, lockRunner } from '@/lib/
  * so there is no moment at which a runner stands in the new category with no
  * record of why, or at the old sale price of a category they left.
  *
- * **The locks, in order** — event, runner, target category — are
- * `category-change-locks.ts`; the runner lock is what keeps D10's "one open
+ * **The locks, in order** — event, runner, payment reference, person, target
+ * category — are `category-change-locks.ts`; the runner lock is what keeps D10's "one open
  * change" from being raced.
  *
  * **Every figure comes from `quoteCategoryChange`**, recomputed inside the
@@ -238,6 +238,7 @@ export async function applyCategoryChange(
       where: { id: changeId },
       select: { status: true, holdUntil: true, toCategoryId: true, paymentMethod: true, proofOfPayment: true, paidTo: true },
     });
+    let seatLapsed = false;
     if (before.status === CATEGORY_CHANGE_STATUSES.AWAITING_PAYMENT) {
       if (ctx.registration.status !== 'PAID') {
         throw new CategoryChangeRefused(
@@ -246,10 +247,7 @@ export async function applyCategoryChange(
         );
       }
       // A hold the runner's proof kept (`changeHeldUntil`) still holds its seat.
-      if (holdLapsed(changeHeldUntil(before), now)) {
-        const to = ctx.event.categories.find(c => c.id === before.toCategoryId);
-        if (to) await claimSeat(tx, to);
-      }
+      seatLapsed = holdLapsed(changeHeldUntil(before), now);
     }
 
     // A reference staff record (Validate Payment, or an upgrade opened as
@@ -284,6 +282,12 @@ export async function applyCategoryChange(
     // MC2 again at the moment of the move: since the change was opened the
     // same person may have bought this category on another order.
     await assertCategoryNotHeld(tx, ctx, { id: change.toCategoryId, name: change.toCategory.name });
+    // The seat a lapsed hold let go of, taken again before the runner moves.
+    // After the check above: the person is locked before the category.
+    if (seatLapsed) {
+      const to = ctx.event.categories.find(c => c.id === before.toCategoryId);
+      if (to) await claimSeat(tx, to);
+    }
     await tx.runner.update({
       where: { id: ctx.runner.id },
       data: { categoryId: change.toCategoryId, promoPrice: null },

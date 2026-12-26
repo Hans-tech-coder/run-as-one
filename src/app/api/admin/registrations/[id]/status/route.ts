@@ -71,7 +71,7 @@ import {
   isReferenceIndexViolation,
   orderHoldsReference,
 } from '@/lib/payment-reference';
-import { findLiveMatches, type LiveMatch } from '@/lib/runner-match';
+import { findLiveMatches, lockRunnersInEvent, type LiveMatch } from '@/lib/runner-match';
 import { lockEventRow } from '@/lib/registration-gate';
 
 /**
@@ -294,12 +294,25 @@ export async function PATCH(
         }
       }
 
+      // Back into a status that holds a reference (an expired or cancelled
+      // order reopened): its Transaction No. must not be on another live
+      // payment taken meanwhile (lib/payment-reference.ts R3). Claimed before
+      // anything else is spent, and read under the lock taken above. Before
+      // the runner locks below, the order checkout takes them in (placeOrder).
+      let reclaimedRef: { transactionRef: string | null } | null = null;
+      if (wantsStatus && !orderHoldsReference(lockedStatus ?? existing.status) && orderHoldsReference(status)) {
+        reclaimedRef = {
+          transactionRef: await claimReference(tx, existing.transactionNumber, { except: { kind: 'order', id } }),
+        };
+      }
+
       // Same runners already on another live order (PossibleDuplicate),
       // whenever this move makes the order live (lib/runner-match.ts M2):
-      // validating, or reopening a bank transfer as PENDING. Under the event
-      // lock checkout takes, so a checkout and this validation for the same
-      // runner cannot both pass. The row lock only, not the sign-up gate: a
-      // paused or closed race still takes the slips of orders already in it.
+      // validating, or reopening a bank transfer as PENDING. Under the runner
+      // locks checkout takes (lockRunnersInEvent), so a checkout and this
+      // validation for the same runner cannot both pass. The event's row lock
+      // only, not the sign-up gate: a paused or closed race still takes the
+      // slips of orders already in it.
       let duplicateOf: LiveMatch[] = [];
       const from = lockedStatus ?? existing.status;
       const becomesLive =
@@ -311,6 +324,7 @@ export async function PATCH(
           where: { registrationId: id, deletedAt: null },
           select: { firstName: true, lastName: true, birthdate: true, categoryId: true },
         });
+        await lockRunnersInEvent(tx, existing.eventId, runners);
         // M6: on a multi-category event the same person in another category
         // is a second package, not a duplicate.
         const matches = await findLiveMatches(tx, existing.eventId, runners, {
@@ -321,17 +335,6 @@ export async function PATCH(
         for (const list of matches.values()) for (const m of list) seen.set(m.registrationId, m);
         duplicateOf = [...seen.values()].sort((a, b) => a.orderRef.localeCompare(b.orderRef));
         if (duplicateOf.length > 0 && !confirmDuplicate) throw new PossibleDuplicate(duplicateOf);
-      }
-
-      // Back into a status that holds a reference (an expired or cancelled
-      // order reopened): its Transaction No. must not be on another live
-      // payment taken meanwhile (lib/payment-reference.ts R3). Claimed before
-      // anything else is spent, and read under the lock taken above.
-      let reclaimedRef: { transactionRef: string | null } | null = null;
-      if (wantsStatus && !orderHoldsReference(lockedStatus ?? existing.status) && orderHoldsReference(status)) {
-        reclaimedRef = {
-          transactionRef: await claimReference(tx, existing.transactionNumber, { except: { kind: 'order', id } }),
-        };
       }
 
       // Claimed with the same conditional write the sweep uses, so an order

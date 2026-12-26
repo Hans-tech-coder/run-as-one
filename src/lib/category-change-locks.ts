@@ -5,7 +5,7 @@ import { coupleChangeError, isCouple } from '@/lib/category-group';
 import { lockEventRow } from '@/lib/registration-gate';
 import { takenSlotsByCategory } from '@/lib/slot-holds';
 import { CATEGORY_CHANGE_STATUSES } from '@/lib/category-change';
-import { findLiveMatches, liveOrderWhere, runnerKey } from '@/lib/runner-match';
+import { findLiveMatches, liveOrderWhere, lockRunnersInEvent, runnerKey } from '@/lib/runner-match';
 import {
   CategoryChangeRefused,
   readRunnerContext,
@@ -22,9 +22,11 @@ import {
  * staff switch a runner already in it, and still lets a runner's payment for an
  * upgrade land), then the runner row `FOR UPDATE`, which serialises two staff
  * members, or a staff member and a webhook, working the same runner, then the
- * target category `FOR UPDATE` before its seats are counted, as `reserveSlots`
- * does. Checkout takes event then category, so the order never inverts and
- * nothing deadlocks.
+ * payment reference when one is claimed, then the person
+ * (`lockRunnersInEvent`, in `assertCategoryNotHeld`), then the target category
+ * `FOR UPDATE` before its seats are counted, as `reserveSlots` does. Checkout
+ * takes reference, event, person, category and never an existing runner's row,
+ * so the order never inverts and nothing deadlocks.
  *
  * Split out of `category-change-store.ts` when the upgrade's payment writes
  * (`category-change-payment.ts`) needed the same locks. Server-only.
@@ -77,7 +79,10 @@ export async function claimSeat(tx: Prisma.TransactionClient, to: Pick<CategoryR
  * included — nor into one another of their rows is already waiting to be
  * upgraded into (an open AWAITING_PAYMENT change). Asked under the event and
  * runner locks both when a change is opened and when it is applied, since a
- * payment can land long after the change was opened.
+ * payment can land long after the change was opened. It takes the person's own
+ * lock too (`lockRunnersInEvent`): the runner row is one row, and the same
+ * person's checkout or other row does not wait on it. Call it before
+ * `claimSeat`, never after.
  *
  * Asked on every event, not only one with `multiCategory` on: the setting can
  * be turned off after multi-category orders were taken, and on an ordinary
@@ -90,6 +95,7 @@ export async function assertCategoryNotHeld(
   to: Pick<CategoryRow, 'id' | 'name'>,
 ) {
   const who = `${ctx.runner.firstName} ${ctx.runner.lastName}`;
+  await lockRunnersInEvent(tx, ctx.event.id, [ctx.runner]);
   const matches = await findLiveMatches(
     tx,
     ctx.event.id,

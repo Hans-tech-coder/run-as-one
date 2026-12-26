@@ -8,10 +8,11 @@
  * 1. **claim the payment reference** (lib/payment-reference.ts), first, so a
  *    reused reference is refused before any slot, stock or promo is spent. An
  *    order with no reference (online, free) claims nothing;
- * 2. **lock the event** (lockEventForRegistration);
- * 3. **refuse a runner already registered** here (lib/runner-match.ts),
- *    after the event lock, so two simultaneous orders for one runner cannot
- *    both pass;
+ * 2. **lock the event** (lockEventForRegistration), `FOR SHARE`: it holds the
+ *    event's state still, and does not make two orders wait for each other;
+ * 3. **refuse a runner already registered** here (lib/runner-match.ts), under
+ *    a lock on each runner's identity (lockRunnersInEvent), so two
+ *    simultaneous orders for one runner cannot both pass;
  * 4. **reserve slots** — inside the write, not before it, because a count
  *    taken before the create is a count two simultaneous orders can both pass;
  * 5. **reserve add-on stock** under its own row locks (lib/add-on-stock.ts);

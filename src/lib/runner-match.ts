@@ -28,9 +28,14 @@
  *   registered" means the same person *in the same category*: the checkout
  *   passes `perCategory` and the key gains the category id. Within the order
  *   being placed, up to `MAX_PER_CATEGORY` rows may share that key.
+ *
+ * **A check that guards a write takes `lockRunnersInEvent` first.** The event
+ * row is only locked `FOR SHARE`, which two orders hold at once, so without a
+ * lock on the person both would read no match and both be written (Strix
+ * vuln-0001, run 22bd). A read for a screen takes none.
  */
 
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type db from '@/lib/db';
 import { MAX_PER_CATEGORY } from '@/lib/multi-category';
 import { awaitingVerificationWhere } from '@/lib/pending-expiry';
@@ -67,6 +72,33 @@ export function matchKey(r: RunnerIdentity & { categoryId?: unknown }, perCatego
 /** M2 as a `Registration` where. */
 export function liveOrderWhere(): Prisma.RegistrationWhereInput {
   return { deletedAt: null, OR: [{ status: 'PAID' }, awaitingVerificationWhere()] };
+}
+
+/**
+ * Serializes concurrent writes for the same person(s) within `eventId`
+ * (`pg_advisory_xact_lock`, held until the transaction ends). Keys are
+ * deduplicated and sorted so two group orders listing the same people in
+ * different order acquire locks in one sequence and cannot deadlock.
+ * Lock by person (`runnerKey`), not category, so ordinary events,
+ * multi-category events, and category changes share the exact same key.
+ *
+ * Taken after the event, order and runner rows and the payment reference, and
+ * before any category row.
+ */
+export async function lockRunnersInEvent(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  runners: readonly RunnerIdentity[],
+): Promise<void> {
+  const keys = [...new Set(runners.map(runnerKey))]
+    .sort()
+    .map((key) => `runner:${eventId}:${key}`);
+  if (keys.length === 0) return;
+  await tx.$executeRaw`
+    SELECT pg_advisory_xact_lock(hashtext(t.k))
+    FROM unnest(ARRAY[${Prisma.join(keys)}]::text[]) WITH ORDINALITY AS t(k, ord)
+    ORDER BY t.ord
+  `;
 }
 
 /**
@@ -191,10 +223,12 @@ export class RunnerAlreadyRegisteredError extends Error {
 
 /**
  * Inside a checkout transaction, before any write: refuse the order if any of
- * its runners is already on a live order in the event.
+ * its runners is already on a live order in the event. Holds each runner's lock
+ * (`lockRunnersInEvent`) from here to the commit, so a second order for the
+ * same person waits, then sees the first.
  */
 export async function assertRunnersNotRegistered(
-  client: Client,
+  tx: Prisma.TransactionClient,
   eventId: string,
   runners: (RunnerIdentity & { categoryId?: unknown })[],
   /** M6, on a multi-category event (`Event.multiCategory`). */
@@ -213,7 +247,8 @@ export async function assertRunnersNotRegistered(
     if (count > limit) throw new RunnerAlreadyRegisteredError(runnerName(runner), [], true);
     seen.set(key, count);
   }
-  const matches = await findLiveMatches(client, eventId, runners, { perCategory });
+  await lockRunnersInEvent(tx, eventId, runners);
+  const matches = await findLiveMatches(tx, eventId, runners, { perCategory });
   for (const runner of runners) {
     const found = matches.get(keyOf(runner));
     if (found?.length) {

@@ -13,7 +13,7 @@ of searching for them. Generated from the tree, so it cannot drift.
 grep -n "promo" docs/FEATURE-MAP.md
 ```
 
-55 pages · 107 API routes · 191 modules in `src/lib` · 793 files · 136,835 lines
+55 pages · 107 API routes · 191 modules in `src/lib` · 793 files · 136,884 lines
 
 ---
 
@@ -422,7 +422,7 @@ when a task touches one, split it before editing rather than after.
 | 600 | [`src/lib/promo-input.ts`](../src/lib/promo-input.ts) |
 | 570 | [`src/app/admin/events/[id]/registrants/PaymentCorrectionModal.tsx`](../src/app/admin/events/[id]/registrants/PaymentCorrectionModal.tsx) |
 | 567 | [`src/app/admin/NotificationsCenter.tsx`](../src/app/admin/NotificationsCenter.tsx) |
-| 546 | [`src/app/api/admin/registrations/[id]/status/route.ts`](../src/app/api/admin/registrations/[id]/status/route.ts) |
+| 549 | [`src/app/api/admin/registrations/[id]/status/route.ts`](../src/app/api/admin/registrations/[id]/status/route.ts) |
 | 525 | [`src/app/admin/events/[id]/registrants/RunnerEditModal.tsx`](../src/app/admin/events/[id]/registrants/RunnerEditModal.tsx) |
 | 518 | [`src/app/admin/DashboardShell.tsx`](../src/app/admin/DashboardShell.tsx) |
 | 509 | [`src/app/admin/communities/CommunitiesClient.tsx`](../src/app/admin/communities/CommunitiesClient.tsx) |
@@ -442,9 +442,9 @@ when a task touches one, split it before editing rather than after.
 | 441 | [`src/lib/actor.ts`](../src/lib/actor.ts) |
 | 439 | [`src/app/admin/events/[id]/registrants/UnpaidCheckoutsList.tsx`](../src/app/admin/events/[id]/registrants/UnpaidCheckoutsList.tsx) |
 | 434 | [`src/lib/activity.ts`](../src/lib/activity.ts) |
+| 432 | [`src/lib/category-change-store.ts`](../src/lib/category-change-store.ts) |
 | 429 | [`src/app/admin/your-events/[id]/RaceReport.tsx`](../src/app/admin/your-events/[id]/RaceReport.tsx) |
 | 428 | [`src/app/events/[slug]/register/CategoryPicker.tsx`](../src/app/events/[slug]/register/CategoryPicker.tsx) |
-| 428 | [`src/lib/category-change-store.ts`](../src/lib/category-change-store.ts) |
 | 425 | [`src/app/admin/events/[id]/kit-claim/KitClaimDesk.tsx`](../src/app/admin/events/[id]/kit-claim/KitClaimDesk.tsx) |
 | 425 | [`src/app/admin/events/[id]/registrants/useCategoryChangeModal.ts`](../src/app/admin/events/[id]/registrants/useCategoryChangeModal.ts) |
 | 425 | [`src/app/api/checkout/route.ts`](../src/app/api/checkout/route.ts) |
