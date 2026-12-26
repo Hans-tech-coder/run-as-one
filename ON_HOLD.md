@@ -11,10 +11,10 @@ the owner's choice. Start one only when the owner asks, and read its source plan
 before writing any code. When an item is picked up, give it its own plan file in
 `docs/plans/`, and delete it from this list once it has landed.
 
-**No pending migrations:** every migration in `prisma/migrations` through `20261215090000_event_multi_category` (including `event_add_ons`, `step_up_used_at`, `registration_closes_at`, `category_bib_medal_closed`, `runner_refund`, `category_opens_at`, `payment_reference_unique`, `payment_paid_to`, `registration_source`, `remittance_statement`, `category_group_size`, `kit_claim`, and `event_multi_category`) is applied in production (`ep-still-pine-b3n210bs`) and live on `main` (`9316486`, 2026-12-15). Old bank-transfer orders from before `paidTo` read *Untagged* until staff tag them from the proof (Registrants → *Paid to* filter → Untagged → row menu → *Correct Payment*; tagging *Paid to* alone needs no step-up, `9e9833c`).
+**No pending migrations:** every migration in `prisma/migrations` through `20261215090000_event_multi_category` (including `event_add_ons`, `step_up_used_at`, `registration_closes_at`, `category_bib_medal_closed`, `runner_refund`, `category_opens_at`, `payment_reference_unique`, `payment_paid_to`, `registration_source`, `remittance_statement`, `category_group_size`, `kit_claim`, and `event_multi_category`) is applied in production (`ep-still-pine-b3n210bs`) and live on `main` (`62f140c`, 2026-12-26). Old bank-transfer orders from before `paidTo` read *Untagged* until staff tag them from the proof (Registrants → *Paid to* filter → Untagged → row menu → *Correct Payment*; tagging *Paid to* alone needs no step-up, `9e9833c`).
 
 Event publishing, virtual runs (Phase A), category changes,
-delivery switches, the promo price lock, the Past Events tab, event add-ons, step-up confirmation, payment corrections, scheduled registration close, Bib + Medal (with sale schedule), per-runner refunds, unique payment references, per-event payment channels, per-host SEO sitemaps / link previews / SportsEvent JSON-LD, the full Paper public + sign-in + light/dark dashboard redesign (with Carbon dark mode), Contact Us, duplicate-runner guards, bank-transfer order cancellation, staff order encoding (with paid-on-entry), shared-code and voucher category sale prices, printable remittance statements (with pre-payout breakdowns), couple categories, offline QR kit claim, and multi-category registration are all live
+delivery switches, the promo price lock, the Past Events tab, event add-ons, step-up confirmation, payment corrections, scheduled registration close, Bib + Medal (with sale schedule), per-runner refunds, unique payment references, per-event payment channels, per-host SEO sitemaps / link previews / SportsEvent JSON-LD, the full Paper public + sign-in + light/dark dashboard redesign (with Carbon dark mode), Contact Us, duplicate-runner guards, bank-transfer order cancellation, staff order encoding (with paid-on-entry), shared-code and voucher category sale prices, printable remittance statements (with pre-payout breakdowns), couple categories, offline QR kit claim, and multi-category registration (up to 3 per category) are all live
 (`docs/current-state.md`, top). Still to watch on production: the first
 online upgrade and the first online delivery switch settled by a real PayMongo
 webhook (only a signed script and the `?paid=1` return path have settled one),
@@ -593,7 +593,7 @@ Not yet exercised live:
 ## 22. Leftovers from the multi-category registration plan
 
 *Source: `docs/plans/MULTI_CATEGORY_PLAN.md` (gitignored, written and deleted
-2026-12-15; live on production as `ef82ab8` and `9316486`, with migration
+2026-12-15; live on production as `ef82ab8`..`62f140c`, with migration
 `20261215090000_event_multi_category` applied in production). What it built and
 its rules R1–R5 / MC1–MC4 are in `docs/current-state.md`.*
 
@@ -602,7 +602,8 @@ its rules R1–R5 / MC1–MC4 are in `docs/current-state.md`.*
   the registrants table and counts. Left as-is for the Declutter Run (where
   each category is a medal package); revisit grouping by person only if staff
   find it noisy.
-- **Not walked in a browser:** submitting a real paid/proof multi-category
-  order end to end (covered by unit and order-gate tests), clicking through a
-  staff category change on a multi-category order (`assertCategoryNotHeld`),
-  and staging QA on a full nine-medal copy event.
+- **Per-medal platform fee (not decided).** The platform fee stays once per
+  person on the order (`MC3`); charging per medal/piece was discussed on
+  2026-12-24 and not adopted.
+- **Not walked in a browser:** clicking through a staff category change on a
+  multi-category order (`assertCategoryNotHeld`).
