@@ -52,7 +52,7 @@ export default function UnpaidCheckoutCards({
       )}
       badges={row => <UnpaidStatus order={row.original} />}
       fields={row => [
-        { label: 'Runners', value: `${runnerCount(row.original)}: ${row.original.runnerNames.join(', ')}`, full: true },
+        { label: 'Runners', value: `${runnerCount(row.original)}: ${row.original.people.join(', ')}`, full: true },
         { label: 'Email', value: <span className="break-all">{row.original.contactEmail}</span>, full: true },
         { label: 'Phone', value: row.original.contactPhone },
         { label: 'Payment', value: row.original.paymentMethod },

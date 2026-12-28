@@ -21,6 +21,7 @@
  * NotificationsCenter places its own.
  */
 
+import { itemsNote } from '@/lib/multi-category';
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 export type RegistrantsTab = 'registrants' | 'unpaid' | 'refunds';
@@ -28,6 +29,7 @@ export type RegistrantsTab = 'registrants' | 'unpaid' | 'refunds';
 export default function RegistrantsTabs({
   initialTab,
   registrantCount,
+  registrantItems,
   unpaidCount,
   refundCount,
   registrants,
@@ -37,6 +39,8 @@ export default function RegistrantsTabs({
   initialTab: RegistrantsTab;
   /** Runners on the Registrants tab: paid, and bank transfers awaiting verification. */
   registrantCount: number;
+  /** The rows those runners hold; more than the count only on a multi-category event. */
+  registrantItems: number;
   /** Runners on online checkouts still awaiting payment, the same number as "+N unpaid". */
   unpaidCount: number;
   /** Runners refunded on this race; null hides the tab from whoever may not refund. */
@@ -77,7 +81,7 @@ export default function RegistrantsTabs({
   };
 
   const options: { value: RegistrantsTab; label: string }[] = [
-    { value: 'registrants', label: `Registrants (${registrantCount.toLocaleString('en-US')})` },
+    { value: 'registrants', label: `Registrants (${[registrantCount.toLocaleString('en-US'), itemsNote(registrantCount, registrantItems)].filter(Boolean).join(' · ')})` },
     { value: 'unpaid', label: `Unpaid Checkouts (${unpaidCount.toLocaleString('en-US')})` },
     ...(refundCount === null
       ? []

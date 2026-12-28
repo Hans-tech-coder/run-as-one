@@ -111,6 +111,7 @@ export default function PaymentLinkEmailModal({
     <ManualEmailModal
       runner={{ orderRef: order.orderRef, name: order.contactName }}
       orderSize={order.runnerNames.length}
+      people={order.people.length}
       message={{ ...message, outstanding: true, label: 'Payment Link', lastEmailError: error }}
       isOpen={visible}
       isClosing={closing}

@@ -18,6 +18,7 @@
  * note back through `onSaved` so the table can update every row it holds.
  */
 
+import { peopleCount, runnersLabel } from '@/lib/multi-category';
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import BusyLabel from '@/components/ui/BusyLabel';
@@ -101,15 +102,16 @@ export function useRemarksModal({
     }
   };
 
-  const orderSize = remarkingRunner
-    ? runners.filter(r => r.registrationId === remarkingRunner.registrationId).length
-    : 0;
+  const orderRows = remarkingRunner ? runners.filter(r => r.registrationId === remarkingRunner.registrationId) : [];
+  const orderSize = orderRows.length;
+  const people = peopleCount(orderRows, remarkingRunner?.multiCategory === true);
 
   return {
     open: openRemarksModal,
     modalProps: {
       runner: remarkingRunner,
       orderSize,
+      people,
       draft: remarksDraft,
       setDraft: setRemarksDraft,
       isOpen: isRemarksOpen,
@@ -124,6 +126,7 @@ export function useRemarksModal({
 export default function RemarksModal({
   runner: remarkingRunner,
   orderSize,
+  people,
   draft: remarksDraft,
   setDraft: setRemarksDraft,
   isOpen: isRemarksOpen,
@@ -154,7 +157,9 @@ export default function RemarksModal({
               <p className="text-sm text-secondary mt-1 m-0 [overflow-wrap:anywhere]">
                 Order {remarkingRunner.orderRef} &middot;{' '}
                 {orderSize > 1
-                  ? `${orderSize} runners`
+                  ? people === 1
+                    ? `${remarkingRunner.name} · ${orderSize} items`
+                    : runnersLabel(people, orderSize)
                   : remarkingRunner.name}
               </p>
             )}
@@ -182,7 +187,7 @@ export default function RemarksModal({
           />
           <p className="text-xs text-[var(--text-muted)] m-0">
             Internal only. The runner is never shown this and no email is sent
-            {remarkingRunner && orderSize > 1
+            {remarkingRunner && people > 1
               ? '. It applies to every runner on this order.'
               : '.'}
           </p>

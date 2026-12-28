@@ -456,7 +456,7 @@ appear under it as *Plus ₱X in Run As One add-on sales*) for `platform:manage`
 other two to `/admin/events`. Then **Awaiting Verification** — PENDING **bank
 transfers** only (an online PENDING waits on PayMongo and is swept by
 `pending-expiry.ts`) that still have a live runner (an order emptied by
-removing its runners is nobody to verify), the count in the heading, the five **oldest first**, each
+removing its runners is nobody to verify), the count in the heading (*N orders*), the five **oldest first**, each
 with the customer, race, reference, runners, amount and **how long it has
 waited** (amber from 48h), each opening
 `/admin/events/[id]/registrants?search=<orderRef>`. **With nothing waiting it
@@ -464,7 +464,9 @@ is one quiet line** (`.overview-quiet`), not an empty state, so a calm morning
 does not lengthen the page. Then **Live Events** — one row per race not
 finished, soonest first, up to six (then *All N* to `/admin/events`): title,
 runners paid, awaiting verification and — when there are any — on unpaid
-checkouts (`heldPlacesByCategory`; only the first two are registrants), a fill
+checkouts (`heldPlacesByCategory`; only the first two are registrants; on a
+multi-category race the words count people through `heldPeopleByEvent`, with
+*(N items)* beside them, while the bar and slots count items), a fill
 bar with unpaid as a lighter neutral segment, and *N of M slots* (all three
 hold a slot) when every option is
 capped (else *No slot cap*, the same reading `fullEventIds` gives), and the
@@ -558,7 +560,8 @@ search, filter or column sort never renumbers it. A **Registrants** column
 counts the registrants — runners on PAID orders and on bank transfers awaiting
 verification, in people not orders, removed runners excluded, the same people
 the registrants screen lists (`heldPlacesByCategory` in `pending-expiry.ts`,
-three grouped queries for the page). The count is a **link to the registrants
+three grouped queries for the page; on a multi-category race, people through
+`heldPeopleByEvent`, with *N items in all* in the tooltip). The count is a **link to the registrants
 screen**; hovering or focusing it opens a tooltip (`.reg-count-tip`, the rail
 tooltip's `--tt-*` tokens) splitting it into *Paid / Validated* and *Awaiting
 verification*. **Unpaid online checkouts are never in the count**

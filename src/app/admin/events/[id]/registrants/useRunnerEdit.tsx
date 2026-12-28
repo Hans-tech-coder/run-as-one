@@ -6,12 +6,15 @@
  * Split out of `RegistrantsTable.tsx` (PAYMENT_CORRECTION_PLAN.md Batch 2),
  * which was on the split-candidates list. Behaviour is unchanged: the row is
  * looked up by id, opened with its shirt size under the name the route takes,
- * and the saved runner is merged back onto its row.
+ * and the saved runner is merged back onto its row, with the person's other
+ * rows on a multi-category event (lib/multi-category.ts), which the route
+ * edits along with it.
  */
 
 import React, { useState } from 'react';
 import RunnerEditModal, { mergeSavedRunner } from './RunnerEditModal';
 import type { RegistrantRow } from './RegistrantsTable';
+import { personKey } from '@/lib/multi-category';
 
 /** Kept in step with the panel's closing transition (`.t-modal`). */
 const CLOSE_MS = 150;
@@ -50,9 +53,17 @@ export function useRunnerEdit({
     }, CLOSE_MS);
   };
 
+  // How many items the person being edited holds on this order, by who they
+  // are on the list rather than by what is being typed.
+  const editedRow = editingRunner ? runners.find(r => r.id === editingRunner.id) : undefined;
+  const itemCount = editedRow?.multiCategory
+    ? runners.filter(r => r.registrationId === editedRow.registrationId && personKey(r) === personKey(editedRow)).length
+    : 1;
+
   const element = (
     <RunnerEditModal
       runner={editingRunner}
+      itemCount={itemCount}
       setRunner={setEditingRunner}
       isOpen={isOpen}
       isClosing={isClosing}
@@ -63,6 +74,8 @@ export function useRunnerEdit({
         setRunners(current =>
           current.map(r => {
             if (r.id === saved.id) return mergeSavedRunner(r, saved, raceDay);
+            const followed = saved.samePerson?.find((other: { id: string }) => other.id === r.id);
+            if (followed) return mergeSavedRunner(r, followed, raceDay);
             // The other half of a couple names this runner on its own row.
             return r.couplePartnerId === saved.id
               ? { ...r, couplePartner: `${saved.firstName} ${saved.lastName}` }

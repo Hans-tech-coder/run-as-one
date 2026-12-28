@@ -5,6 +5,7 @@ import EventImage from '@/components/EventImage';
 import { formatEventDayShort, formatEventInstant } from '@/lib/event-schedule';
 import { closingLine } from '@/lib/registration-window';
 import type { RegistrantCounts, ViewerEventSummary } from '@/lib/client-summary';
+import { itemsNote } from '@/lib/multi-category';
 import { REGISTRATION_STATES } from './events/registration-state-badge';
 import DashboardHeader from './DashboardHeader';
 import PastEventsGrid from './PastEventsGrid';
@@ -59,19 +60,14 @@ export default function ViewerDashboard({
 }: {
   clientName: string;
   events: ViewerEventSummary[];
-  totals: RegistrantCounts;
+  totals: Pick<ViewerEventSummary, 'counts' | 'items'>;
 }) {
   return (
     <>
       <DashboardHeader title="Your Events" />
 
       <div className="admin-content">
-        <div className="metrics-grid">
-          <Tile title="Registered Runners" value={totals.total} icon={<Users size={20} />} />
-          <Tile title="Paid" value={totals.paid} icon={<BadgeCheck size={20} />} />
-          <Tile title="Awaiting Verification" value={totals.awaiting} icon={<Hourglass size={20} />} />
-          <Tile title="Unpaid Checkouts" value={totals.unpaid} icon={<ShoppingCart size={20} />} />
-        </div>
+        <CountTiles {...totals} />
 
         <div className="admin-panel viewer-guide-card">
           <Link href="/admin/certificate-guide" className="overview-row">
@@ -112,8 +108,24 @@ export default function ViewerDashboard({
   );
 }
 
-/** One count tile; the race page reuses it so the two read alike. */
-export function Tile({ title, value, icon }: { title: string; value: number; icon: React.ReactNode }) {
+/**
+ * The four count tiles; the race page draws the same ones so the two read
+ * alike. Each counts runners, with the items they hold under it when one
+ * runner may take several (lib/multi-category.ts).
+ */
+export function CountTiles({ counts, items }: Pick<ViewerEventSummary, 'counts' | 'items'>) {
+  return (
+    <div className="metrics-grid">
+      <Tile title="Registered Runners" value={counts.total} items={items.total} icon={<Users size={20} />} />
+      <Tile title="Paid" value={counts.paid} items={items.paid} icon={<BadgeCheck size={20} />} />
+      <Tile title="Awaiting Verification" value={counts.awaiting} items={items.awaiting} icon={<Hourglass size={20} />} />
+      <Tile title="Unpaid Checkouts" value={counts.unpaid} items={items.unpaid} icon={<ShoppingCart size={20} />} />
+    </div>
+  );
+}
+
+function Tile({ title, value, items, icon }: { title: string; value: number; items: number; icon: React.ReactNode }) {
+  const note = itemsNote(value, items);
   return (
     <div className="metric-card">
       <div className="metric-header">
@@ -121,6 +133,7 @@ export function Tile({ title, value, icon }: { title: string; value: number; ico
         <div className="metric-icon" aria-hidden="true">{icon}</div>
       </div>
       <div className="metric-value">{value.toLocaleString('en-US')}</div>
+      {note && <p className="m-0 -mt-2 text-xs text-secondary">{note}</p>}
     </div>
   );
 }
@@ -176,6 +189,7 @@ function EventGrid({ events, label }: { events: ViewerEventSummary[]; label: str
 function EventSummaryCard({ event }: { event: ViewerEventSummary }) {
   const state = REGISTRATION_STATES[event.state];
   const headingId = `viewer-event-${event.id}`;
+  const items = itemsNote(event.counts.total, event.items.total);
 
   return (
     <article className="viewer-event-card" aria-labelledby={headingId}>
@@ -217,6 +231,7 @@ function EventSummaryCard({ event }: { event: ViewerEventSummary }) {
           <span className="viewer-event-count">{event.counts.total.toLocaleString('en-US')}</span>
           <span className="viewer-event-count-label">
             {event.counts.total === 1 ? 'runner registered' : 'runners registered'}
+            {items && ` · ${items}`}
           </span>
         </div>
 

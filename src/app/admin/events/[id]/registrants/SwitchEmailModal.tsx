@@ -110,6 +110,7 @@ export default function SwitchEmailModal({
     <ManualEmailModal
       runner={{ orderRef: request.orderRef, name: `Delivery switch ${request.changeRef}` }}
       orderSize={1}
+      people={1}
       message={
         message
           ? {

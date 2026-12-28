@@ -1,3 +1,4 @@
+import { peopleCount, personKey } from '@/lib/multi-category';
 import React from 'react';
 import prisma from '@/lib/db';
 import { can, requireTeamActor } from '@/lib/actor';
@@ -220,6 +221,12 @@ export default async function RegistrantsPage({
     csvInstant,
   });
 
+  // The tab counts people; each order's rows are counted on their own, as
+  // heldPeopleByEvent does for the dashboards.
+  const rowsByOrder = new Map<unknown, typeof runners>();
+  for (const row of runners) rowsByOrder.set(row.registrationId, [...(rowsByOrder.get(row.registrationId) ?? []), row]);
+  const registrantPeople = [...rowsByOrder.values()].reduce((sum, rows) => sum + peopleCount(rows, perCategory), 0);
+
   // What each receipt may do about pickup and delivery, and what the switch
   // panels quote from (LOGISTICS_CHANGE_PLAN.md Revision 2). Read in full
   // here so opening a switch fetches nothing; the store re-checks all of it
@@ -257,6 +264,9 @@ export default async function RegistrantsPage({
         listNo: index + 1,
         orderRef: order.orderRef,
         runnerNames: order.runners.map(r => `${r.firstName} ${r.lastName}`),
+        people: perCategory
+          ? [...new Map(order.runners.map(r => [personKey(r), `${r.firstName} ${r.lastName}`])).values()]
+          : order.runners.map(r => `${r.firstName} ${r.lastName}`),
         contactName: `${contact.firstName} ${contact.lastName}`,
         contactEmail: contact.email,
         contactPhone: contact.phone,
@@ -280,7 +290,7 @@ export default async function RegistrantsPage({
         coveredBy: fully ? cover.byOrderRefs : [],
         coverNote:
           cover && !fully
-            ? `${cover.covered} of ${cover.total} runners registered in ${cover.byOrderRefs.join(', ')}`
+            ? `${cover.covered} of ${cover.total} ${perCategory ? 'items' : 'runners'} registered in ${cover.byOrderRefs.join(', ')}`
             : null,
       };
     });
@@ -288,7 +298,7 @@ export default async function RegistrantsPage({
   // or cancelled ones it can also show.
   const unpaidRunners = unpaidCheckouts
     .filter(order => order.status === 'PENDING' && order.coveredBy.length === 0)
-    .reduce((sum, order) => sum + order.runnerNames.length, 0);
+    .reduce((sum, order) => sum + order.people.length, 0);
 
   // Refunds are money, so the tab is for those who may make one (D4).
   const refunds = permissions.refund ? await refundsForEvent(id) : null;
@@ -316,7 +326,8 @@ export default async function RegistrantsPage({
         )}
         <RegistrantsTabs
           initialTab={initialTab}
-          registrantCount={runners.length}
+          registrantCount={registrantPeople}
+          registrantItems={runners.length}
           unpaidCount={unpaidRunners}
           refundCount={refunds?.filter(refund => refund.active).length ?? null}
           refunds={refunds ? <RefundsList refunds={refunds} /> : null}

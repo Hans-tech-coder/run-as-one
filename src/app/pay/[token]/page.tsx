@@ -1,3 +1,4 @@
+import { peopleCount, runnersLabel } from '@/lib/multi-category';
 import React from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -70,8 +71,8 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
           createdAt: true,
           holdUntil: true,
           deletedAt: true,
-          event: { select: { title: true, slug: true, date: true, client: EVENT_SITE_CLIENT } },
-          runners: { select: { deletedAt: true } },
+          event: { select: { title: true, slug: true, date: true, multiCategory: true, client: EVENT_SITE_CLIENT } },
+          runners: { select: { deletedAt: true, firstName: true, lastName: true, birthdate: true } },
         },
       })
     : null;
@@ -100,7 +101,8 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
   // not that of whichever subdomain the link was opened on.
   await ensureEventHost(order.event);
 
-  const runners = order.runners.filter(runner => !runner.deletedAt).length;
+  const liveRunners = order.runners.filter(runner => !runner.deletedAt);
+  const runners = liveRunners.length;
   const state = payableState({
     ...order,
     liveRunners: runners,
@@ -115,7 +117,7 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
   const rows: [string, string][] = [
     ['Race', order.event.title],
     ['Race Day', formatEventDay(order.event.date)],
-    ['Runners', `${runners} runner${runners === 1 ? '' : 's'}`],
+    ['Runners', runnersLabel(peopleCount(liveRunners, order.event.multiCategory), runners)],
     ['Payment Method', paymentMethodLabel(order.paymentMethod)],
     ['Order', order.orderRef],
     ['Pay By', formatEventInstant(expiresBy(order.createdAt, order.holdUntil))],

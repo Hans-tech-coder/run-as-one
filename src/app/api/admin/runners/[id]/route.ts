@@ -25,6 +25,7 @@ import {
 } from '@/lib/runner-address';
 import { cancelEmptiedOrders, emptiedOrderAudit } from '@/lib/pending-expiry';
 import { partedCoupleError } from '@/lib/category-group';
+import { personKey } from '@/lib/multi-category';
 
 /**
  * Editing and removing one runner on an order.
@@ -38,6 +39,12 @@ import { partedCoupleError } from '@/lib/category-group';
  * same transaction and hands back its promo (`cancelEmptiedOrders`), so an
  * empty order never sits in the queue holding a slot. A PAID order is left for
  * a person to settle (UNPAID_ORDERS_PLAN.md Batch 5).
+ *
+ * **On a multi-category event an edit follows the person** (lib/multi-category.ts):
+ * one runner with three medals is three rows, and a name or birthdate corrected
+ * on one alone would split them into two people. What staff changed is written
+ * to every row that person holds on the order, all but the shirt size, which
+ * is each item's own.
  *
  * **Half a couple is never removed** (COUPLE_CATEGORY_PLAN.md D11): one
  * partner alone is refused here, and both go together through `bulk-delete`.
@@ -75,13 +82,16 @@ async function findLiveRunner(id: string) {
           id: true,
           orderRef: true,
           eventId: true,
-          event: { select: { organizerId: true } },
+          event: { select: { organizerId: true, multiCategory: true } },
           _count: { select: { runners: { where: { deletedAt: null } } } },
         },
       },
     },
   });
 }
+
+/** Everything staff may edit that belongs to the person rather than to one item. */
+const PERSON_FIELDS = EDITABLE_FIELDS.filter(field => field !== 'singletSize');
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -220,7 +230,18 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       ...(address ?? {}),
     };
 
-    const updatedRunner = await db.$transaction(async tx => {
+    const { updatedRunner, samePerson } = await db.$transaction(async tx => {
+      // The person's other rows on this order, matched on who they were before
+      // the edit; none on an ordinary event, where a row is a runner.
+      const others = runner.registration.event.multiCategory
+        ? (
+            await tx.runner.findMany({
+              where: { registrationId: runner.registration.id, deletedAt: null, id: { not: id } },
+              select: { id: true, runnerNo: true, firstName: true, lastName: true, birthdate: true },
+            })
+          ).filter(other => personKey(other) === personKey(runner))
+        : [];
+
       const updated = await tx.runner.update({
         where: { id },
         data,
@@ -233,6 +254,18 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       // changed, never with their values — the trail must not become a second
       // copy of the registrants table.
       const changes = changedFields(runner, updated, EDITABLE_FIELDS, SENSITIVE_RUNNER_FIELDS);
+
+      // Only what this edit changed, so the trail's one line is true of every
+      // row and nothing else on them is overwritten unrecorded.
+      const personChanges = Object.fromEntries(
+        PERSON_FIELDS.filter(field => field in changes).map(field => [field, updated[field]]),
+      );
+      const otherIds = others.map(other => other.id);
+      const follows = otherIds.length > 0 && Object.keys(personChanges).length > 0;
+      if (follows) {
+        await tx.runner.updateMany({ where: { id: { in: otherIds } }, data: personChanges });
+      }
+
       if (Object.keys(changes).length > 0) {
         const ref = runnerRef(
           runner.registration.orderRef,
@@ -245,7 +278,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
           entityId: id,
           eventId: runner.registration.eventId,
           organizerId: runner.registration.event.organizerId,
-          summary: `Edited runner ${updated.firstName} ${updated.lastName} (${ref}): ${listFields(Object.keys(changes))}.`,
+          summary: `Edited runner ${updated.firstName} ${updated.lastName} (${ref}): ${listFields(Object.keys(changes))}${
+            follows ? `, on all ${otherIds.length + 1} of their items` : ''
+          }.`,
           changes,
         });
       }
@@ -263,14 +298,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       // Synced unconditionally rather than only when the email changed, so
       // re-saving a runner is enough to repair an order whose contact address
       // drifted out of step before this existed.
-      if (updated.runnerNo === 1) {
+      if (updated.runnerNo === 1 || (follows && others.some(other => other.runnerNo === 1))) {
         await tx.registration.update({
           where: { id: runner.registration.id },
           data: { customerEmail: updated.email },
         });
       }
 
-      return updated;
+      return {
+        updatedRunner: updated,
+        samePerson: follows ? await tx.runner.findMany({ where: { id: { in: otherIds } } }) : [],
+      };
     });
 
     // A club staff typed that is not on the list goes to the Communities
@@ -280,7 +318,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       await recordWriteInCommunities([updatedRunner]);
     }
 
-    return NextResponse.json(updatedRunner);
+    // The rows that followed ride along, so the open list shows them too.
+    return NextResponse.json({ ...updatedRunner, samePerson });
   } catch (error: any) {
     console.error('Update runner error:', error);
     return NextResponse.json({ error: 'Failed to update runner', details: error.message }, { status: 500 });

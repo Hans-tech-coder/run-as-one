@@ -21,6 +21,10 @@
  * counted at all, and showing it would promise the organizer a runner who is
  * not coming.
  *
+ * **On a multi-category event a runner is a person, not a row**
+ * (lib/multi-category.ts): `counts` is people, `items` the places they hold.
+ * A category's own numbers stay items, since that is what its slots count.
+ *
  * Every event is read through `reachableEvents(actor, 'event:view-summary')`
  * and asked `can()` with its own `clientId`, so a viewer sees its client's
  * races and any other actor that reaches this sees exactly what that
@@ -31,7 +35,7 @@ import prisma from './db';
 import { can, reachableEvents, type Actor } from './actor';
 import { CATEGORY_ORDER } from './category-order';
 import { hasFinished, today } from './event-schedule';
-import { heldPlacesByCategory, type HeldPlaces } from './pending-expiry';
+import { heldPeopleByEvent, heldPlacesByCategory, type HeldPlaces } from './pending-expiry';
 import {
   registrationState,
   withSlotCounts,
@@ -65,7 +69,10 @@ export type ViewerEventSummary = {
   registrationOpensAt: Date | null;
   /** When an open event's sign-ups close on their own, for the same line. */
   registrationClosesAt: Date | null;
+  /** Runners. */
   counts: RegistrantCounts;
+  /** The places those runners hold; more than `counts` only on a multi-category event. */
+  items: RegistrantCounts;
   categories: ViewerCategorySummary[];
 };
 
@@ -122,8 +129,13 @@ export async function viewerEventSummaries(
   );
 
   const categoryIds = visible.flatMap(event => event.categories.map(category => category.id));
-  const held: Map<string, HeldPlaces> =
-    categoryIds.length === 0 ? new Map() : await heldPlacesByCategory({ categoryId: { in: categoryIds } });
+  const [held, people]: [Map<string, HeldPlaces>, Awaited<ReturnType<typeof heldPeopleByEvent>>] =
+    categoryIds.length === 0
+      ? [new Map(), new Map()]
+      : await Promise.all([
+          heldPlacesByCategory({ categoryId: { in: categoryIds } }),
+          heldPeopleByEvent({ id: { in: visible.map(event => event.id) } }),
+        ]);
 
   const day = today();
   const summaries: ViewerEventSummary[] = visible.map(event => {
@@ -147,6 +159,8 @@ export async function viewerEventSummaries(
       categories.map(category => [category.id, category.total + category.unpaid]),
     );
     const finished = hasFinished(event, day);
+    const items = categories.reduce(addCounts, NONE);
+    const runners = people.get(event.id)?.people;
 
     return {
       id: event.id,
@@ -157,7 +171,8 @@ export async function viewerEventSummaries(
       state: registrationState(event, withSlotCounts(event.categories, taken), finished),
       registrationOpensAt: event.registrationOpensAt,
       registrationClosesAt: event.registrationClosesAt,
-      counts: categories.reduce(addCounts, NONE),
+      counts: runners ? { ...runners, total: runners.paid + runners.awaiting } : items,
+      items,
       categories,
     };
   });
@@ -184,6 +199,9 @@ function addCounts(a: RegistrantCounts, b: RegistrantCounts): RegistrantCounts {
 }
 
 /** The counts of every event together, for the tiles above the cards. */
-export function totalCounts(events: ViewerEventSummary[]): RegistrantCounts {
-  return events.reduce((sum, event) => addCounts(sum, event.counts), NONE);
+export function totalCounts(events: ViewerEventSummary[]): Pick<ViewerEventSummary, 'counts' | 'items'> {
+  return {
+    counts: events.reduce((sum, event) => addCounts(sum, event.counts), NONE),
+    items: events.reduce((sum, event) => addCounts(sum, event.items), NONE),
+  };
 }

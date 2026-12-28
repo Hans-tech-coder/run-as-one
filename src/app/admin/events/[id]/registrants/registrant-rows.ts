@@ -121,6 +121,9 @@ export function buildRegistrantRows({
       runners.push({
         id: runner.id,
         registrationId: reg.id,
+        // One person may hold several rows of an order here (lib/multi-category.ts),
+        // so what counts or edits a person reads their rows together.
+        multiCategory: event.multiCategory,
         // This runner's permanent place in the registration order — 1 is the
         // first person who ever registered for this event. It is a property of
         // the registrant rather than of the view, so it is assigned here off

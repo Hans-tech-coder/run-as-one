@@ -129,6 +129,7 @@ export default function CategoryChangeEmailModal({
     <ManualEmailModal
       runner={{ orderRef: request.changeRef, name: request.runnerName }}
       orderSize={1}
+      people={1}
       message={message ? { ...message, outstanding: true, label: request.kind === 'created' ? 'Payment Pending' : 'Category Changed', lastEmailError: request.error } : null}
       isOpen={visible}
       isClosing={closing}

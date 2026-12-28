@@ -9,6 +9,7 @@ import { isVirtual } from '@/lib/event-format';
 import { publishState } from '@/lib/event-visibility';
 import { REGISTRATION_STATES } from './registration-state-badge';
 import { closingLine } from '@/lib/registration-window';
+import { itemsNote } from '@/lib/multi-category';
 import type { CategoryChip, EventRow } from './event-row';
 
 /**
@@ -23,6 +24,9 @@ import type { CategoryChip, EventRow } from './event-row';
  * or keyboard focus rather than in the cell, because the total is what a row
  * is scanned for; the split is the follow-up question.
  *
+ * On a multi-category event the tooltip also says how many items those runners
+ * hold, the number the slots are counted in (lib/multi-category.ts).
+ *
  * Unpaid online checkouts sit beside the count as "+N unpaid", never in it
  * (UNPAID_ORDERS_PLAN.md): a client once read four registrants here where the
  * registrants screen listed one. They still hold a slot until the sweep
@@ -31,6 +35,7 @@ import type { CategoryChip, EventRow } from './event-row';
 export function RegisteredCount({ event, alignEnd = false }: { event: EventRow; /** Open the tip leftwards, for a count at the right of a card. */ alignEnd?: boolean }) {
   const { paid, awaiting, unpaid } = event.registered ?? { paid: 0, awaiting: 0, unpaid: 0 };
   const total = paid + awaiting;
+  const items = itemsNote(total, (event.registeredItems?.paid ?? 0) + (event.registeredItems?.awaiting ?? 0));
 
   return (
     <span className="reg-count-group">
@@ -38,7 +43,7 @@ export function RegisteredCount({ event, alignEnd = false }: { event: EventRow; 
         <Link
           href={`/admin/events/${event.id}/registrants`}
           className="reg-count-trigger"
-          aria-label={`${total} ${total === 1 ? 'registrant' : 'registrants'} for ${event.title}: ${paid} paid, ${awaiting} awaiting verification. Open registrants.`}
+          aria-label={`${total} ${total === 1 ? 'registrant' : 'registrants'} for ${event.title}: ${paid} paid, ${awaiting} awaiting verification${items ? `, ${items} in all` : ''}. Open registrants.`}
         >
           <Users size={14} aria-hidden="true" />
           <span className="tabular-nums">{total}</span>
@@ -50,6 +55,7 @@ export function RegisteredCount({ event, alignEnd = false }: { event: EventRow; 
           <span className="reg-count-tip-row">
             <span className="reg-count-dot is-pending" />Awaiting Verification<b>{awaiting}</b>
           </span>
+          {items && <span className="reg-count-tip-row">{items} in all</span>}
         </span>
       </span>
       {unpaid > 0 && <UnpaidCount count={unpaid} eventId={event.id} title={event.title} alignEnd={alignEnd} />}

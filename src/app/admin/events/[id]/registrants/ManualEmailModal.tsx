@@ -33,6 +33,7 @@
  * payment link email is sent by hand exactly the way a registration email is.
  */
 
+import { peopleCount, runnersLabel } from '@/lib/multi-category';
 import React, { useState } from 'react';
 import { X, Copy, ExternalLink } from 'lucide-react';
 import BusyLabel from '@/components/ui/BusyLabel';
@@ -187,15 +188,16 @@ export function useManualEmailModal({
     }
   };
 
-  const orderSize = emailRunner
-    ? runners.filter(r => r.registrationId === emailRunner.registrationId).length
-    : 0;
+  const orderRows = emailRunner ? runners.filter(r => r.registrationId === emailRunner.registrationId) : [];
+  const orderSize = orderRows.length;
+  const people = peopleCount(orderRows, emailRunner?.multiCategory === true);
 
   return {
     open: openEmailModal,
     modalProps: {
       runner: emailRunner,
       orderSize,
+      people,
       message: emailMessage,
       isOpen: isEmailOpen,
       isClosing: isEmailClosing,
@@ -214,6 +216,7 @@ export function useManualEmailModal({
 export default function ManualEmailModal({
   runner: emailRunner,
   orderSize,
+  people,
   message: emailMessage,
   isOpen: isEmailOpen,
   isClosing: isEmailClosing,
@@ -251,7 +254,9 @@ export default function ManualEmailModal({
               <p className="text-sm text-secondary mt-1 m-0 [overflow-wrap:anywhere]">
                 Order {emailRunner.orderRef} &middot;{' '}
                 {orderSize > 1
-                  ? `${orderSize} runners`
+                  ? people === 1
+                    ? `${emailRunner.name} · ${orderSize} items`
+                    : runnersLabel(people, orderSize)
                   : emailRunner.name}
                 {emailMessage ? ` · ${emailMessage.label}` : ''}
               </p>

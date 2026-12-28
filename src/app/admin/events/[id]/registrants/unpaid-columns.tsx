@@ -6,6 +6,7 @@
  * The row's menu is passed in, because it needs the list's modal.
  */
 
+import { runnersLabel } from '@/lib/multi-category';
 import React from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { selectionColumn } from './registrant-columns';
@@ -45,7 +46,7 @@ export function UnpaidStatus({ order }: { order: UnpaidCheckout }) {
 }
 
 export const runnerCount = (order: UnpaidCheckout) =>
-  `${order.runnerNames.length} ${order.runnerNames.length === 1 ? 'runner' : 'runners'}`;
+  runnersLabel(order.people.length, order.runnerNames.length);
 
 export function unpaidColumns(
   actions: (order: UnpaidCheckout) => React.ReactNode,
@@ -73,14 +74,14 @@ export function unpaidColumns(
     },
     {
       id: 'runners',
-      accessorFn: order => order.runnerNames.length,
+      accessorFn: order => order.people.length,
       header: 'Runners',
       cell: ({ row }) => (
         <div className="min-w-[8rem] max-w-[16rem]">
           <span className="block text-xs text-[var(--text-muted)]">{runnerCount(row.original)}</span>
           {/* Wrapped, not truncated: a truncated name sets the column's
               narrowest width to the whole name. */}
-          {row.original.runnerNames.map((name, i) => (
+          {row.original.people.map((name, i) => (
             <span key={i} className="block [overflow-wrap:anywhere]">{name}</span>
           ))}
         </div>

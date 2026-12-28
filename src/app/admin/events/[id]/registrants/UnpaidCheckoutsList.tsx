@@ -90,8 +90,10 @@ export type UnpaidCheckout = {
   /** Its place in the list, oldest first; never renumbered by a filter or sort. */
   listNo: number;
   orderRef: string;
-  /** Live runners, in runner order. */
+  /** Live runners, in runner order: one per row, so one per slot held. */
   runnerNames: string[];
+  /** The people among them, each named once on a multi-category event (lib/multi-category.ts). */
+  people: string[];
   /** The first runner, who filled in the form. */
   contactName: string;
   contactEmail: string;

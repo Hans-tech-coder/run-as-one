@@ -1,5 +1,5 @@
 import React from 'react';
-import { BadgeCheck, CalendarDays, ClipboardList, EyeOff, Wallet, Hourglass, MapPin, Package, ShoppingBag, ShoppingCart, Shirt, TrendingUp, Truck, Users } from 'lucide-react';
+import { CalendarDays, ClipboardList, EyeOff, Wallet, MapPin, Package, ShoppingBag, Shirt, TrendingUp, Truck } from 'lucide-react';
 import type { ClientPayout } from '@/lib/client-payout';
 import type { ClientRunnerRow } from '@/lib/client-runners';
 import type { GarmentRow, KitSplit, ViewerRaceReport } from '@/lib/client-race-report';
@@ -11,7 +11,8 @@ import { closingLine } from '@/lib/registration-window';
 import { SITE_NAME } from '@/lib/site-contact';
 import { REGISTRATION_STATES } from '../../events/registration-state-badge';
 import { PrintHead, SavePdfButton, SavePdfPanel } from '../../PrintableCopy';
-import { Tile } from '../../ViewerDashboard';
+import { itemsNote } from '@/lib/multi-category';
+import { CountTiles } from '../../ViewerDashboard';
 import PayoutSummary from './PayoutSummary';
 import RegistrationTrend from './RegistrationTrend';
 import RunnerList from './RunnerList';
@@ -58,6 +59,8 @@ export default function RaceReport({
   const state = REGISTRATION_STATES[event.state];
   const printed = printedOn !== undefined;
   const panel = { idPrefix };
+  // One runner may hold several items here, so slots and kits are not runners.
+  const byItem = itemsNote(event.counts.total, event.items.total) !== null;
 
   return (
     <div className="race-page">
@@ -92,14 +95,9 @@ export default function RaceReport({
         {!printed && <SavePdfButton label={SAVE_LABEL} />}
       </div>
 
-      <div className="metrics-grid">
-        <Tile title="Registered Runners" value={event.counts.total} icon={<Users size={20} />} />
-        <Tile title="Paid" value={event.counts.paid} icon={<BadgeCheck size={20} />} />
-        <Tile title="Awaiting Verification" value={event.counts.awaiting} icon={<Hourglass size={20} />} />
-        <Tile title="Unpaid Checkouts" value={event.counts.unpaid} icon={<ShoppingCart size={20} />} />
-      </div>
+      <CountTiles counts={event.counts} items={event.items} />
 
-      <Panel {...panel} title="Slots per Category" hint="Registered runners against each category's limit. Unpaid checkouts hold a slot until they expire.">
+      <Panel {...panel} title="Slots per Category" hint={`${byItem ? 'Registered items' : 'Registered runners'} against each category's limit. Unpaid checkouts hold a slot until they expire.`}>
         {event.categories.length === 0 ? (
           <p className="race-empty">This race has no categories yet.</p>
         ) : (
@@ -142,7 +140,7 @@ export default function RaceReport({
         </Panel>
       )}
 
-      <Panel {...panel} title="Race Kits" icon={<Package size={18} />} hint="One kit per registered runner, by how they chose to get it.">
+      <Panel {...panel} title="Race Kits" icon={<Package size={18} />} hint={`One kit per ${byItem ? 'registered item' : 'registered runner'}, by how they chose to get it.`}>
         <KitSection kits={kits} />
       </Panel>
 

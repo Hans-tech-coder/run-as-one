@@ -142,6 +142,7 @@ export function mergeSavedRunner(row: any, saved: any, raceDay: string): any {
 
 export default function RunnerEditModal({
   runner,
+  itemCount,
   setRunner,
   isOpen,
   isClosing,
@@ -152,6 +153,8 @@ export default function RunnerEditModal({
 }: {
   /** The draft being edited, a copy of the row; null once the modal has closed. */
   runner: any | null;
+  /** Items this person holds on the order; the edit reaches all of them (lib/multi-category.ts). */
+  itemCount: number;
   setRunner: (next: any) => void;
   isOpen: boolean;
   isClosing: boolean;
@@ -290,6 +293,12 @@ export default function RunnerEditModal({
         <div className="admin-modal-body p-6 max-sm:p-4 overflow-y-auto">
           {runner && (
             <form id="edit-runner-form" onSubmit={handleSubmit} className="flex flex-col gap-6">
+              {itemCount > 1 && (
+                <p className="m-0 text-sm text-secondary">
+                  This runner has {itemCount} items on this order. Your changes apply to all of them, except the shirt
+                  size, which is only for {runner.category}.
+                </p>
+              )}
               {/* One column below `sm`. The fields wear the admin's own
                   .form-label / .form-input, the pair AdminSelect wears, so
                   Gender sits among them as one of them — and .form-input is

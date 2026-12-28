@@ -13,6 +13,8 @@ export type EventRow = {
   listNo?: number;
   /** Runners holding a place: paid, a bank transfer awaiting verification, an unpaid online checkout (heldPlacesByCategory). */
   registered?: { paid: number; awaiting: number; unpaid: number };
+  /** The places those runners hold; more than `registered` only on a multi-category event (lib/multi-category.ts). */
+  registeredItems?: { paid: number; awaiting: number; unpaid: number };
   client?: { id: string; name: string } | null;
   title: string;
   date: string;

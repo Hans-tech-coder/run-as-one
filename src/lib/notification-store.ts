@@ -27,6 +27,7 @@ import { EMAIL_KIND_LABELS, outstandingEmail } from './email-delivery';
 import { feedbackKindLabel } from './feedback';
 import { ROLE_LABELS } from './permissions';
 import { trailDay } from './activity';
+import { peopleCount } from './multi-category';
 import { formatPesos } from './money';
 import { LOGISTICS_CHANGE_STATUSES } from './logistics-change';
 import { switchProofSubmitted } from './logistics-change-proof';
@@ -362,36 +363,37 @@ async function teamNotifications(actor: Actor, now: Date): Promise<AppNotificati
 async function viewerNotifications(actor: Actor, now: Date): Promise<AppNotification[]> {
   const since = new Date(now.getTime() - VIEWER_WINDOW_DAYS * DAY_MS);
 
-  const runners = await prisma.runner.findMany({
+  const orders = await prisma.registration.findMany({
     where: {
-      deletedAt: null,
-      registration: {
-        event: reachableEvents(actor, 'event:view-summary'),
-        status: { in: ['PAID', 'PENDING'] },
-        createdAt: { gte: since },
-      },
+      event: reachableEvents(actor, 'event:view-summary'),
+      status: { in: ['PAID', 'PENDING'] },
+      createdAt: { gte: since },
     },
     select: {
-      registration: {
-        select: { createdAt: true, eventId: true, event: { select: { title: true } } },
-      },
+      createdAt: true,
+      eventId: true,
+      event: { select: { title: true, multiCategory: true } },
+      runners: { where: { deletedAt: null }, select: { firstName: true, lastName: true, birthdate: true } },
     },
   });
 
   const byEventDay = new Map<string, { eventId: string; title: string; day: string; count: number; latest: Date }>();
-  for (const { registration } of runners) {
+  for (const registration of orders) {
+    // People, not rows: one runner with three medals is one (lib/multi-category.ts).
+    const people = peopleCount(registration.runners, registration.event.multiCategory);
+    if (people === 0) continue;
     const day = trailDay(registration.createdAt);
     const key = `${registration.eventId}:${day}`;
     const entry = byEventDay.get(key);
     if (entry) {
-      entry.count += 1;
+      entry.count += people;
       if (registration.createdAt > entry.latest) entry.latest = registration.createdAt;
     } else {
       byEventDay.set(key, {
         eventId: registration.eventId,
         title: registration.event.title,
         day,
-        count: 1,
+        count: people,
         latest: registration.createdAt,
       });
     }

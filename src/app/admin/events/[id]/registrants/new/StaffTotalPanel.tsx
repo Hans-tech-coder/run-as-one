@@ -1,5 +1,6 @@
 "use client";
 
+import { runnersLabel } from '@/lib/multi-category';
 import React from 'react';
 import { TicketPercent } from 'lucide-react';
 import BusyLabel from '@/components/ui/BusyLabel';
@@ -14,6 +15,7 @@ import type { Quote } from './staff-registration';
  */
 export default function StaffTotalPanel({
   runnerCount,
+  people,
   isCouple,
   promoInput,
   setPromoInput,
@@ -25,7 +27,10 @@ export default function StaffTotalPanel({
   quoting,
   disabled,
 }: {
+  /** Cards on the form, one per category taken. */
   runnerCount: number;
+  /** The people they are (lib/multi-category.ts). */
+  people: number;
   /** The order is one couple, at one price. */
   isCouple: boolean;
   promoInput: string;
@@ -85,7 +90,7 @@ export default function StaffTotalPanel({
             <FieldError id="staff-total-error" message={quoteError} />
           ) : quote ? (
             <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm">
-              <dt className="text-secondary">Subtotal · {isCouple ? '1 couple' : `${runnerCount} ${runnerCount === 1 ? 'runner' : 'runners'}`}</dt>
+              <dt className="text-secondary">Subtotal · {isCouple ? '1 couple' : runnersLabel(people, runnerCount)}</dt>
               <dd className="m-0 text-right tabular-nums text-primary">{formatPesos(quote.subtotal)}</dd>
               {(quote.addOnTotal ?? 0) > 0 && (
                 <>

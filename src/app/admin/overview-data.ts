@@ -2,7 +2,8 @@ import 'server-only';
 import prisma from '@/lib/db';
 import { reachableEvents, type Actor } from '@/lib/actor';
 import { soonestFirst, today, upcomingEvents } from '@/lib/event-schedule';
-import { awaitingVerificationWhere, heldPlacesByCategory } from '@/lib/pending-expiry';
+import { addPlaces, awaitingVerificationWhere, heldPeopleByEvent, heldPlacesByCategory, NO_PLACES } from '@/lib/pending-expiry';
+import { peopleCount } from '@/lib/multi-category';
 import { LOGISTICS_CHANGE_STATUSES } from '@/lib/logistics-change';
 import { MOVED_CHANGE_STATUSES } from '@/lib/settlement-store';
 import { ACTIVE_REFUND_STATUSES } from '@/lib/refund';
@@ -14,7 +15,12 @@ import { ACTIVE_REFUND_STATUSES } from '@/lib/refund';
  * order of every race, with every runner on it, to add up four numbers in
  * JavaScript — a page that got slower with every order the platform took. Now
  * it is a fixed handful of aggregates, counts and `take`-bounded lists, run
- * together, however many orders there are.
+ * together, however many orders there are. The one exception is who is the same
+ * person on a multi-category event (`heldPeopleByEvent`), which reads those
+ * events' orders alone.
+ *
+ * **Runners are people, slots are items** (lib/multi-category.ts): one runner
+ * with three medals is one registrant holding three slots.
  */
 
 /** How many of the oldest bank transfers the queue lists; the heading counts them all. */
@@ -62,18 +68,19 @@ export async function loadOverview(actor: Actor) {
     customerName: true,
     totalAmount: true,
     createdAt: true,
-    event: { select: { id: true, title: true } },
-    _count: { select: { runners: { where: { deletedAt: null } } } },
+    event: { select: { id: true, title: true, multiCategory: true } },
+    runners: { where: { deletedAt: null }, select: { firstName: true, lastName: true, birthdate: true } },
   } as const;
 
   const [
     liveEvents,
     money,
-    totalRegistrants,
+    registrantItems,
     awaitingCount,
     queue,
     recent,
     liveHeld,
+    people,
     changeMoney,
     switchMoney,
     refundMoney,
@@ -110,6 +117,7 @@ export async function loadOverview(actor: Actor) {
     }),
     // Registrants as every screen counts them (pending-expiry.ts): paid, and
     // bank transfers awaiting verification. Never an unpaid online checkout.
+    // Rows here; the extra medals of one runner come off below.
     prisma.runner.count({
       where: {
         deletedAt: null,
@@ -135,6 +143,8 @@ export async function loadOverview(actor: Actor) {
       select: orderSelect,
     }),
     heldPlacesByCategory({ category: { event: live } }),
+    // Every race within reach, past ones too, for the all-time tile.
+    heldPeopleByEvent(reachable),
     // Category changes on those orders, read as settlement.ts reads them, so
     // these tiles agree with Remittances: moved changes only, the change fee
     // Run As One's, refunds (paid or still due) off the organizer's side.
@@ -183,6 +193,19 @@ export async function loadOverview(actor: Actor) {
     switchRevenue;
   const platformFees = (sum.platformFee ?? 0) + changeFees;
 
+  // The tile counts people: on a multi-category race, one runner's extra
+  // medals come off the rows the database counted.
+  let totalRegistrants = registrantItems;
+  for (const held of people.values()) {
+    totalRegistrants -= held.items.paid + held.items.awaiting - held.people.paid - held.people.awaiting;
+  }
+
+  const withCounts = ({ runners, ...order }: (typeof queue)[number]) => ({
+    ...order,
+    runnerCount: peopleCount(runners, order.event.multiCategory),
+    itemCount: runners.length,
+  });
+
   // Per race: the runners paid, awaiting verification and on unpaid
   // checkouts (heldPlacesByCategory — the split every screen uses), and how
   // full that is when every option has a cap. All three hold a slot, so all
@@ -191,20 +214,16 @@ export async function loadOverview(actor: Actor) {
   // public listings — so there is no "full" to measure and the row shows the
   // counts alone.
   const liveRows = liveEvents.map(event => {
-    let paid = 0;
-    let awaiting = 0;
-    let unpaid = 0;
-    for (const category of event.categories) {
-      const places = liveHeld.get(category.id);
-      if (!places) continue;
-      paid += places.paid;
-      awaiting += places.awaiting;
-      unpaid += places.unpaid;
-    }
+    // The slots held (`items`), and the runners holding them.
+    const items = event.categories.reduce(
+      (sum, category) => addPlaces(sum, liveHeld.get(category.id) ?? NO_PLACES),
+      NO_PLACES,
+    );
+    const runners = people.get(event.id)?.people ?? items;
     const capped =
       event.categories.length > 0 && event.categories.every(category => (category.slotLimit ?? 0) > 0);
     const capacity = capped ? event.categories.reduce((n, category) => n + (category.slotLimit ?? 0), 0) : null;
-    return { id: event.id, title: event.title, date: event.date, paid, awaiting, unpaid, capacity };
+    return { id: event.id, title: event.title, date: event.date, runners, items, capacity };
   });
 
   return {
@@ -214,8 +233,8 @@ export async function loadOverview(actor: Actor) {
     runAsOneAddOns,
     totalRegistrants,
     awaitingCount,
-    queue,
-    recent,
+    queue: queue.map(withCounts),
+    recent: recent.map(withCounts),
     liveRows,
   };
 }

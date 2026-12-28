@@ -10,7 +10,7 @@ import {
 } from '@/lib/registration-gate';
 import { CATEGORY_ORDER } from '@/lib/category-order';
 import { pacersNeedingCodeSentByEvent } from '@/lib/pacer-store';
-import { heldPlacesByCategory, type HeldPlaces } from '@/lib/pending-expiry';
+import { addPlaces, heldPeopleByEvent, heldPlacesByCategory, NO_PLACES, type HeldPlaces } from '@/lib/pending-expiry';
 import EventsTableClient from './EventsTableClient';
 import DashboardHeader from '@/app/admin/DashboardHeader';
 
@@ -64,17 +64,16 @@ export default async function AdminEventsPage() {
   const held = await heldPlacesByCategory({
     categoryId: { in: ordered.flatMap((event) => event.categories.map((category) => category.id)) },
   });
-  const registered = new Map<string, HeldPlaces>();
+  // One runner with three medals holds three places and is one registrant
+  // (lib/multi-category.ts), so both are kept: people, and the items they hold.
+  const people = await heldPeopleByEvent({ id: { in: ordered.map((event) => event.id) } });
+  const registered = new Map<string, { runners: HeldPlaces; items: HeldPlaces }>();
   for (const event of ordered) {
-    const tally: HeldPlaces = { paid: 0, awaiting: 0, unpaid: 0 };
-    for (const category of event.categories) {
-      const places = held.get(category.id);
-      if (!places) continue;
-      tally.paid += places.paid;
-      tally.awaiting += places.awaiting;
-      tally.unpaid += places.unpaid;
-    }
-    registered.set(event.id, tally);
+    const items = event.categories.reduce(
+      (sum, category) => addPlaces(sum, held.get(category.id) ?? NO_PLACES),
+      NO_PLACES,
+    );
+    registered.set(event.id, { runners: people.get(event.id)?.people ?? items, items });
   }
 
   // How many pacers of each race still need their code sent by hand, for the
@@ -93,7 +92,8 @@ export default async function AdminEventsPage() {
       // The No. column: the event's place in the order above, fixed here so a
       // search, a filter or a column sort never renumbers the list.
       listNo: index + 1,
-      registered: registered.get(event.id) ?? { paid: 0, awaiting: 0, unpaid: 0 },
+      registered: registered.get(event.id)?.runners ?? NO_PLACES,
+      registeredItems: registered.get(event.id)?.items ?? NO_PLACES,
       registrationState: registrationState(event, slots, hasFinished(event, day)),
       // What a closed row turns back into on Reopen without a reload: the table
       // knows the hold and the opening, but not the counts.

@@ -1,5 +1,6 @@
 "use client";
 
+import { peopleCount } from '@/lib/multi-category';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -365,6 +366,7 @@ export default function StaffRegistrationForm({
 
       <StaffTotalPanel
         runnerCount={runners.length}
+        people={peopleCount(runners, event.multiCategory)}
         isCouple={couple !== null}
         promoInput={promoInput}
         setPromoInput={setPromoInput}

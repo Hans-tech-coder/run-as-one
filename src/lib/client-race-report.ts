@@ -48,6 +48,7 @@ import type { Prisma } from '@prisma/client';
 import type { Actor } from './actor';
 import { viewerEventSummaries, type ViewerEventSummary } from './client-summary';
 import { eventInstantParts, isCalendarDay, today } from './event-schedule';
+import { peopleCount } from './multi-category';
 import { awaitingVerificationWhere } from './pending-expiry';
 import { pickupDetails } from './pickup';
 import { asDeliveryZone, asLogisticsMethod, deliveryZoneLabelFor, LOGISTICS_METHODS } from './registration-codes';
@@ -133,6 +134,8 @@ export async function viewerRaceReport(actor: Actor, eventId: string): Promise<V
         logisticsMethod: true,
         deliveryZone: true,
         createdAt: true,
+        event: { select: { multiCategory: true } },
+        runners: { where: { deletedAt: null }, select: { firstName: true, lastName: true, birthdate: true } },
         _count: { select: { runners: { where: { deletedAt: null } } } },
       },
     }),
@@ -166,7 +169,14 @@ export async function viewerRaceReport(actor: Actor, eventId: string): Promise<V
     event,
     garments: garmentTable(sizeTable(sizeGroups), event.categories, new Map(inclusions.map(c => [c.id, c.inclusions]))),
     kits: { ...kitSplit(orders, logistics), released },
-    trend: registrationTrend(orders, event.date),
+    // Runners per day, not the items they took (lib/multi-category.ts).
+    trend: registrationTrend(
+      orders.map(order => ({
+        createdAt: order.createdAt,
+        runners: peopleCount(order.runners, order.event.multiCategory),
+      })),
+      event.date,
+    ),
     addOns: addOns.length > 0 || itemsOnSale > 0 ? addOns : null,
   };
 }
@@ -327,14 +337,14 @@ const DAILY_BARS_UP_TO = 62;
  * add up to the Registered tile.
  */
 function registrationTrend(
-  orders: { createdAt: Date; _count: { runners: number } }[],
+  orders: { createdAt: Date; runners: number }[],
   raceDay: string,
 ): RegistrationTrend {
   const perDay = new Map<string, number>();
   for (const order of orders) {
-    if (order._count.runners === 0) continue;
+    if (order.runners === 0) continue;
     const { day } = eventInstantParts(order.createdAt);
-    perDay.set(day, (perDay.get(day) ?? 0) + order._count.runners);
+    perDay.set(day, (perDay.get(day) ?? 0) + order.runners);
   }
   const days = [...perDay.keys()].sort();
   if (days.length === 0) return { bars: [], daysPerBar: 1, lastSevenDays: 0, busiest: null };

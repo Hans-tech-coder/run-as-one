@@ -21,6 +21,10 @@
  *   cannot share an event with this setting; the event save refuses the pair
  *   (`multiCategoryCoupleFault`).
  *
+ * **Runners and items are counted apart.** A screen that says *runners* counts
+ * people (`peopleCount`, `runnersLabel`; per event, `heldPeopleByEvent` in
+ * lib/pending-expiry.ts); slots and kits count rows, called *items* beside them.
+ *
  * Off (every other event), one person is one row, as lib/runner-match.ts M1
  * has always said. "Same person" is M1's key (`runnerKey`, lib/runner-key.ts).
  * No database import: the wizards count the fee with it too.
@@ -74,9 +78,30 @@ export function participantMultiCategoryError(
   return undefined;
 }
 
+/**
+ * How many people one order's rows are: on a multi-category event a person
+ * with three medals is three rows and one runner. Everywhere else a row is a
+ * runner, whatever is typed on it.
+ */
+export function peopleCount(rows: readonly unknown[], multiCategory: boolean): number {
+  return multiCategory ? new Set(rows.map(personKey)).size : rows.length;
+}
+
 /** How many runners on this order pay the platform fee (MC3). */
 export function feePayerCount(participants: readonly unknown[], multiCategory: boolean): number {
-  return multiCategory ? new Set(participants.map(personKey)).size : participants.length;
+  return peopleCount(participants, multiCategory);
+}
+
+/** "45 items" when a count of runners holds more rows than people, or null when the two agree. */
+export function itemsNote(runners: number, items: number): string | null {
+  return items > runners ? `${items.toLocaleString('en-US')} items` : null;
+}
+
+/** "5 runners", or "1 runner · 3 items" when they hold more than one each. */
+export function runnersLabel(runners: number, items: number = runners): string {
+  const people = `${runners.toLocaleString('en-US')} ${runners === 1 ? 'runner' : 'runners'}`;
+  const note = itemsNote(runners, items);
+  return note ? `${people} · ${note}` : people;
 }
 
 /** Said under the first couple row when an event save pairs it with MC4. */

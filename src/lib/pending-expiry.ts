@@ -3,6 +3,7 @@ import prisma from '@/lib/db';
 import { PAYMENT_METHODS, isBankTransfer } from '@/lib/registration-codes';
 import type { AuditEntry } from '@/lib/audit';
 import { eventInstant } from '@/lib/event-schedule';
+import { peopleCount } from '@/lib/multi-category';
 
 /**
  * When an unpaid order — an online checkout, or a bank transfer nobody
@@ -586,6 +587,52 @@ export async function heldPlacesByCategory(
   add(awaiting, 'awaiting');
   add(unpaid, 'unpaid');
   return byCategory;
+}
+
+export const NO_PLACES: HeldPlaces = { paid: 0, awaiting: 0, unpaid: 0 };
+
+/** Two sets of places added kind by kind. */
+export function addPlaces(a: HeldPlaces, b: HeldPlaces): HeldPlaces {
+  return { paid: a.paid + b.paid, awaiting: a.awaiting + b.awaiting, unpaid: a.unpaid + b.unpaid };
+}
+
+/**
+ * The people behind `HeldPlaces`, per multi-category event (`Event.multiCategory`,
+ * lib/multi-category.ts), where one runner with three medals holds three
+ * places. **Only those events are in the map**: on every other one a place is a
+ * runner, so callers fall back to the places themselves.
+ *
+ * A person is counted once per order, so someone who came back later for
+ * another medal is two — two payments to verify, as the lists show them.
+ * Counted here rather than by the database because who is the same person is
+ * `runnerKey`'s rule, and only these events' orders are read. `items` is the
+ * same orders' rows, for whoever has to take one from the other.
+ */
+export async function heldPeopleByEvent(
+  eventWhere: Prisma.EventWhereInput,
+): Promise<Map<string, { people: HeldPlaces; items: HeldPlaces }>> {
+  const orders = await prisma.registration.findMany({
+    where: {
+      event: { AND: [eventWhere, { multiCategory: true }] },
+      deletedAt: null,
+      OR: [{ status: 'PAID' }, awaitingVerificationWhere(), unpaidCheckoutWhere()],
+    },
+    select: {
+      eventId: true,
+      status: true,
+      paymentMethod: true,
+      runners: { where: { deletedAt: null }, select: { firstName: true, lastName: true, birthdate: true } },
+    },
+  });
+  const byEvent = new Map<string, { people: HeldPlaces; items: HeldPlaces }>();
+  for (const order of orders) {
+    const held = byEvent.get(order.eventId) ?? { people: { ...NO_PLACES }, items: { ...NO_PLACES } };
+    const kind = order.status === 'PAID' ? 'paid' : isBankTransfer(order.paymentMethod) ? 'awaiting' : 'unpaid';
+    held.people[kind] += peopleCount(order.runners, true);
+    held.items[kind] += order.runners.length;
+    byEvent.set(order.eventId, held);
+  }
+  return byEvent;
 }
 
 /** A runner just removed in the caller's transaction: its order, and the seat it held. */
