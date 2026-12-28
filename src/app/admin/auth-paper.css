@@ -17,7 +17,24 @@
    win whatever order the bundles land in. */
 
 /* ── The page: paper, no blobs ─────────────────────────────────── */
+/* One screen tall with the credit line inside it, so the credit adds no
+   scroll; the card's box takes what is left. */
+.site-paper.auth-paper {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.auth-paper .auth-credit {
+  padding: 0 var(--space-md) var(--space-md);
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--site-muted);
+}
+
 .site-paper.auth-paper .auth-container {
+  flex: 1;
+  min-height: 0;
   background: var(--site-bg);
 }
 

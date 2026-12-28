@@ -3,6 +3,7 @@ import ClientLayoutWrapper from "./ClientLayoutWrapper";
 // The Paper face, shared with the sign-in pages' frame (admin/AuthPaperFrame).
 import { archivo } from "./archivo-font";
 import type { SiteClient } from "@/lib/site-client";
+import { deploymentOrigin } from "@/lib/site-host";
 import "./site.css";
 import "./checkout-paper.css";
 
@@ -30,9 +31,14 @@ export default function SiteFrame({
   site: SiteClient | null;
   children: React.ReactNode;
 }) {
+  // Read here, on the server: the footer is a client component, and the
+  // environment it depends on never reaches the browser.
+  const mainUrl = deploymentOrigin();
   return (
     <ViewTransition enter="site-page-in" exit="site-page-out" default="none">
-      <ClientLayoutWrapper site={site} fontClass={archivo.variable}>{children}</ClientLayoutWrapper>
+      <ClientLayoutWrapper site={site} mainUrl={mainUrl} fontClass={archivo.variable}>
+        {children}
+      </ClientLayoutWrapper>
     </ViewTransition>
   );
 }

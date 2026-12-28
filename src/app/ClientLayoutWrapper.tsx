@@ -28,10 +28,13 @@ import { useColorTheme } from "@/components/useColorTheme";
  */
 export default function ClientLayoutWrapper({
   site,
+  mainUrl,
   fontClass,
   children,
 }: {
   site: SiteClient | null;
+  /** The main site on this deployment (`deploymentOrigin`), for a client footer's link to it. */
+  mainUrl: string;
   fontClass: string;
   children: React.ReactNode;
 }) {
@@ -87,7 +90,7 @@ export default function ClientLayoutWrapper({
         >
           {children}
         </main>
-        <Footer site={site} />
+        <Footer site={site} mainUrl={mainUrl} />
       </div>
     </div>
   );

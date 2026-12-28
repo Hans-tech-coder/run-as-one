@@ -3,6 +3,7 @@
 import React from 'react';
 import { useColorTheme } from '@/components/useColorTheme';
 import { archivo } from '@/app/archivo-font';
+import { TriqovaCredit } from '@/components/PoweredBy';
 
 import '@/app/site.css';
 import './Auth.css';
@@ -26,8 +27,9 @@ import './auth-paper.css';
  * imports AuthRouteLoading), and the inquiry's steps are written in its
  * `apply-*` classes, so a change there would reach screens this must not.
  *
- * No navbar and no footer: these pages have one job, and AuthHomeLink and the
- * lockup already give the two ways home.
+ * No navbar and no site footer: these pages have one job, and AuthHomeLink and
+ * the lockup already give the two ways home. Only the developer's credit sits
+ * under the card.
  */
 export default function AuthPaperFrame({ children }: { children: React.ReactNode }) {
   // The palette is right before paint (<html data-color-theme>, paper-tokens.css);
@@ -36,6 +38,9 @@ export default function AuthPaperFrame({ children }: { children: React.ReactNode
   return (
     <div className={`site-paper auth-paper ${archivo.variable}`} data-theme={theme} data-follows-theme="">
       {children}
+      <footer className="auth-credit">
+        <TriqovaCredit />
+      </footer>
     </div>
   );
 }

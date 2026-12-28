@@ -158,8 +158,10 @@ to the navbar and footer (`app/SiteFrame.tsx`): the **client's logo** (its name 
 linking to `/events`, and the client footer (`components/ClientSiteFooter.tsx`,
 D9: logo, name, public email / phone, website, socials, Run As One's address
 for payment concerns, Privacy / Terms / Feedback, "Powered by Run As One"; no
-Organizers column). The main site's own footer (`components/Footer.tsx`) instead
-credits its developer: "Powered by Triqova", linked to triqova.com. `/events` lists only that client's upcoming races
+Organizers column). The developer's credit, "Powered by Triqova" linked to triqova.com
+(`components/PoweredBy.tsx`), is in the main site's footer, at the foot of the
+dashboard's sidebar (hidden on the collapsed rail) and under the sign-in card,
+**never on a client's site**, whose "Powered by Run As One" links to the main site of the same deployment instead (`deploymentOrigin`). `/events` lists only that client's upcoming races
 (`clientId`, still `resultsOnly: false`) under its **hero**
 (`components/ClientSiteHero.tsx`, the event page's `.event-hero` banner: hero
 image, headline — the client's name when only an image is set — and tagline;

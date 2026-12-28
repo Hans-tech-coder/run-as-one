@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Globe, Mail, Phone } from 'lucide-react';
 import { ClientSiteLogo } from './ClientSiteLogo';
+import { RunAsOneCredit } from './PoweredBy';
 import { FooterContactChip, FooterNav, FooterShell, FooterSocials, type FooterColumn } from './FooterParts';
 import { SITE_NAME, supportMailto } from '@/lib/site-contact';
 import type { SiteClient } from '@/lib/site-client';
@@ -19,7 +20,7 @@ import { useContactEmail } from './SiteContactProvider';
  * Privacy and Terms are Run As One's and stay. The Organizers column does
  * not: a client's runners are not who it is for.
  */
-export default function ClientSiteFooter({ site }: { site: SiteClient }) {
+export default function ClientSiteFooter({ site, mainUrl }: { site: SiteClient; mainUrl: string }) {
   const year = new Date().getFullYear();
   const contactEmail = useContactEmail();
 
@@ -109,7 +110,7 @@ export default function ClientSiteFooter({ site }: { site: SiteClient }) {
       }
       nav={<FooterNav columns={columns} />}
       bottomLeft={<>&copy; {year} {site.name}. All rights reserved.</>}
-      bottomRight={<>Powered by {SITE_NAME}</>}
+      bottomRight={<RunAsOneCredit href={mainUrl} />}
     />
   );
 }

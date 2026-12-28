@@ -69,6 +69,20 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* The developer's credit (PoweredBy.tsx), last in the sidebar and in line
+   with the icons above it. The rail is too narrow for words, so there it gives
+   its row back, and `visibility` takes its link out of the tab order. */
+.admin-credit {
+  display: block;
+  height: 36px;
+  padding-left: 30px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--text-muted);
+}
+
 /* ── The menu (DashboardShell.tsx) ────────────────────────────────────────
    Full-width rows rather than rounded pills: the page on screen is a tinted
    band across the whole sidebar with a bar on its right edge, the one shape
@@ -3045,6 +3059,15 @@ textarea.form-input {
     opacity: 0;
   }
 
+  .admin-credit {
+    padding-left: 18px;
+  }
+
+  .admin-sidebar:not(.is-open) .admin-credit {
+    height: 0;
+    visibility: hidden;
+  }
+
   .dash-jump-trigger {
     min-height: 40px;
     gap: 14px;
@@ -3148,6 +3171,11 @@ textarea.form-input {
   .admin-sidebar.is-collapsed .admin-nav-group-label {
     height: 0;
     opacity: 0;
+  }
+
+  .admin-sidebar.is-collapsed .admin-credit {
+    height: 0;
+    visibility: hidden;
   }
 
   /* MENU slides left so it clears the chevron on the rail's edge. */

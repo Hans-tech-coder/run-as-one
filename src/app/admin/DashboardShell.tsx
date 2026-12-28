@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronLeft, ExternalLink, Search } from 'lucide-react';
 import { RunAsOneLogo } from '@/components/RunAsOneLogo';
+import { TriqovaCredit } from '@/components/PoweredBy';
 import LinkPending from '@/components/ui/LinkPending';
 import { rememberSidebar } from './dashboard-sidebar';
 import { useDashboardTheme } from './useDashboardTheme';
@@ -467,6 +468,8 @@ export default function DashboardShell({
             <span className="admin-nav-icon" aria-hidden="true"><ExternalLink size={20} /></span>
             <span className="admin-nav-label">View Public Site</span>
           </a>
+          {/* Hidden on the rail, which has no room for words (Admin.css). */}
+          <TriqovaCredit className="admin-credit" />
         </div>
       </aside>
 

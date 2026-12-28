@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Mail } from 'lucide-react';
 import { RunAsOneLogo } from './RunAsOneLogo';
 import ClientSiteFooter from './ClientSiteFooter';
+import { TriqovaCredit } from './PoweredBy';
 import { FooterContactChip, FooterNav, FooterShell, FooterSocials, type FooterColumn } from './FooterParts';
 import { SITE_NAME, supportMailto } from '@/lib/site-contact';
 import type { SiteClient } from '@/lib/site-client';
@@ -57,12 +58,12 @@ const columns: FooterColumn[] = [
   },
 ];
 
-export default function Footer({ site }: { site: SiteClient | null }) {
+export default function Footer({ site, mainUrl }: { site: SiteClient | null; mainUrl: string }) {
   const year = new Date().getFullYear();
   const contactEmail = useContactEmail();
   const socialLinks = useSocialLinks();
 
-  if (site) return <ClientSiteFooter site={site} />;
+  if (site) return <ClientSiteFooter site={site} mainUrl={mainUrl} />;
 
   return (
     <FooterShell
@@ -90,20 +91,7 @@ export default function Footer({ site }: { site: SiteClient | null }) {
       bottomLeft={
         <>
           &copy; {year} {SITE_NAME}. All rights reserved.
-          {/* The developer's credit. Main site only: a client's footer already
-              says "Powered by Run As One" in its own bottom bar. */}
-          <span className="block">
-            Powered by{' '}
-            <a
-              href="https://triqova.com"
-              target="_blank"
-              rel="noopener"
-              className="inline-block py-1 font-semibold underline underline-offset-4"
-            >
-              Triqova
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          </span>
+          <TriqovaCredit className="block" />
         </>
       }
       bottomRight="Built for runners, organizers, and the communities behind them."
