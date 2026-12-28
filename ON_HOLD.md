@@ -597,11 +597,6 @@ Not yet exercised live:
 `20261215090000_event_multi_category` applied in production). What it built and
 its rules R1–R5 / MC1–MC4 are in `docs/current-state.md`.*
 
-- **Grouping multi-category rows by person in reports (`Q2`).** One person who
-  picks *n* categories is stored as *n* `Runner` rows and shows as *n* rows in
-  the registrants table and counts. Left as-is for the Declutter Run (where
-  each category is a medal package); revisit grouping by person only if staff
-  find it noisy.
 - **Per-medal platform fee (not decided).** The platform fee stays once per
   person on the order (`MC3`); charging per medal/piece was discussed on
   2026-12-24 and not adopted.

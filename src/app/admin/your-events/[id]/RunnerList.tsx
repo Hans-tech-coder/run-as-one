@@ -21,7 +21,10 @@ import AdminTablePager from '../../AdminTablePager';
 import FiltersMenu, { type FilterGroup } from '../../FiltersMenu';
 import { selectionColumn } from '../../events/[id]/registrants/registrant-columns';
 import { buildRunnerCsv, downloadRunnerCsv } from './runner-csv';
-import { AddOnsLine, AddressLine, CategoryLine, ContactLines, KitLine, NO_SHIRT, NoShirt, StatusBadge } from './RunnerCells';
+import {
+  AddOnsLine, AddressLine, CategoryLines, ContactLines, KitLine, NO_SHIRT, SizeLine, StatusBadge, clientPeople,
+  type ClientPerson,
+} from './RunnerCells';
 
 /**
  * The race page's runner list (CLIENT_RACE_PAGE_PLAN.md, Batch 4): what the
@@ -37,6 +40,9 @@ import { AddOnsLine, AddressLine, CategoryLine, ContactLines, KitLine, NO_SHIRT,
  * trail first (`api/admin/events/[id]/registrants/export`, `list: 'client'`).
  * Every runner arrives with the page, so all of this works in the browser.
  *
+ * One row per runner: a runner with several medals (lib/multi-category.ts)
+ * lists them in one row, and the CSV gives each its own line.
+ *
  * The table from `lg` up, `AdminCardList` below it, one pager under both; on
  * a phone the marked count, Export and Clear ride the staff screen's bulk bar.
  */
@@ -51,13 +57,16 @@ const FILTERS: { id: Filterable; label: string }[] = [
   { id: 'province', label: 'Province' },
 ];
 
-/** A row passes when its value is one of those ticked. */
-const oneOf: FilterFn<ClientRunnerRow> = (row, columnId, value: string[]) =>
-  !value?.length || value.includes(String(row.getValue(columnId)));
+const filterValue = (row: ClientRunnerRow, id: Filterable): string => (id === 'size' ? row.size || NO_SHIRT : row[id]);
+
+/** A row passes when one of its items has a value that is ticked. */
+const oneOf: FilterFn<ClientPerson> = (row, columnId, value: string[]) =>
+  !value?.length || row.original.items.some(item => value.includes(filterValue(item, columnId as Filterable)));
 
 /** Every word typed must appear in the name, the reference, the phone or the email. */
-const searchRunner: FilterFn<ClientRunnerRow> = (row, _columnId, value: string) => {
-  const haystack = [row.original.firstName, row.original.lastName, row.original.ref, row.original.phone, row.original.email]
+const searchRunner: FilterFn<ClientPerson> = (row, _columnId, value: string) => {
+  const refs = row.original.items.map(item => item.ref);
+  const haystack = [row.original.firstName, row.original.lastName, ...refs, row.original.phone, row.original.email]
     .join(' ')
     .toLowerCase();
   return String(value).toLowerCase().split(/\s+/).filter(Boolean).every(word => haystack.includes(word));
@@ -86,13 +95,15 @@ export default function RunnerList({
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
-  const columns = useMemo<ColumnDef<ClientRunnerRow>[]>(
+  const people = useMemo(() => clientPeople(rows), [rows]);
+
+  const columns = useMemo<ColumnDef<ClientPerson>[]>(
     () => [
-      selectionColumn<ClientRunnerRow>(),
+      selectionColumn<ClientPerson>(),
       { id: 'name', accessorFn: row => `${row.firstName} ${row.lastName}` },
       ...FILTERS.map(({ id }) => ({
         id,
-        accessorFn: (row: ClientRunnerRow) => (id === 'size' ? row.size || NO_SHIRT : row[id]),
+        accessorFn: (row: ClientPerson) => filterValue(row, id),
         filterFn: oneOf,
       })),
     ],
@@ -100,7 +111,7 @@ export default function RunnerList({
   );
 
   const table = useReactTable({
-    data: rows,
+    data: people,
     columns,
     getRowId: row => row.ref,
     state: { globalFilter, columnFilters, rowSelection },
@@ -118,7 +129,7 @@ export default function RunnerList({
   const filterGroups: FilterGroup[] = FILTERS.map(({ id, label }) => {
     const column = table.getColumn(id);
     const selected = (column?.getFilterValue() as string[] | undefined) ?? [];
-    const options = [...new Set(rows.map(row => String(column?.accessorFn?.(row, 0) ?? '')))]
+    const options = [...new Set(rows.map(row => filterValue(row, id)))]
       .filter(Boolean)
       .sort(id === 'size' ? bySizeChart : (a, b) => a.localeCompare(b, undefined, { numeric: true }));
     return {
@@ -138,7 +149,19 @@ export default function RunnerList({
   const markedCount = selectedRows.length;
 
   const exportCsv = () => {
-    const out = markedCount > 0 ? selectedRows : table.getFilteredRowModel().rows;
+    const shown = markedCount > 0 ? selectedRows : table.getFilteredRowModel().rows;
+    // One line per item, and only those the category and size filters show, so
+    // a sheet for one medal holds that medal alone.
+    const ticked = (['category', 'size'] as const).map(id => ({
+      id,
+      values: (table.getColumn(id)?.getFilterValue() as string[] | undefined) ?? [],
+    }));
+    const out = shown.flatMap(({ original: { items } }) => {
+      const wanted = items.filter(item =>
+        ticked.every(({ id, values }) => values.length === 0 || values.includes(filterValue(item, id))),
+      );
+      return wanted.length > 0 ? wanted : items;
+    });
     // Told to the activity trail first, fire and forget with keepalive, as the
     // staff export is: a log that failed must not cost the client the file.
     void fetch(`/api/admin/events/${eventId}/registrants/export`, {
@@ -147,7 +170,7 @@ export default function RunnerList({
       body: JSON.stringify({ count: out.length, selected: markedCount > 0, list: 'client' }),
       keepalive: true,
     }).catch(() => {});
-    downloadRunnerCsv(buildRunnerCsv(out.map(row => row.original)), raceTitle);
+    downloadRunnerCsv(buildRunnerCsv(out), raceTitle);
   };
 
   // The bulk bar keeps its last count while it slides away, as on the staff screen.
@@ -255,9 +278,9 @@ export default function RunnerList({
                       <span className="block text-xs text-secondary font-mono">{runner.ref}</span>
                     </TableCell>
                     <TableCell className="py-3 px-4 align-top text-primary">
-                      <CategoryLine runner={runner} />
+                      <CategoryLines runner={runner} />
                     </TableCell>
-                    <TableCell className="py-3 px-4 align-top text-primary">{runner.size || <NoShirt />}</TableCell>
+                    <TableCell className="py-3 px-4 align-top text-primary"><SizeLine runner={runner} /></TableCell>
                     <TableCell className="py-3 px-4 align-top">
                       <StatusBadge status={runner.status} />
                     </TableCell>
@@ -300,8 +323,8 @@ export default function RunnerList({
           subtitle={runner => <span className="font-mono">{runner.ref}</span>}
           badges={runner => <StatusBadge status={runner.status} />}
           fields={runner => [
-            { label: 'Category', value: <CategoryLine runner={runner} detailed />, full: Boolean(runner.kitChange) },
-            { label: 'Shirt Size', value: runner.size || <NoShirt /> },
+            { label: 'Category', value: <CategoryLines runner={runner} detailed />, full: runner.items.length > 1 || Boolean(runner.kitChange) },
+            { label: 'Shirt Size', value: <SizeLine runner={runner} /> },
             { label: 'Race Kit', value: <><KitLine runner={runner} /><AddOnsLine runner={runner} /></>, full: true },
             { label: 'Contact', value: <ContactLines runner={runner} />, full: true },
             { label: runner.kit === 'Delivery' ? 'Ship To' : 'Home Address', value: <AddressLine runner={runner} labelled />, full: true },

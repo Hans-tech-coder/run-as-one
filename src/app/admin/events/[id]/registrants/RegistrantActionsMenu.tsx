@@ -26,6 +26,8 @@ interface RegistrantActionsMenuProps {
   onDelete: (runnerId: string) => void;
   /** Opens Change category (CATEGORY_CHANGE_PLAN.md); offered on a PAID order only (D9). */
   onChangeCategory: (runnerId: string) => void;
+  /** False while every item on the row waits for an upgrade's payment (D10). */
+  canChangeCategory: boolean;
   /**
    * *Category Payment* while an upgrade waits (2026-10-21), as the switch's
    * *Delivery Payment*.
@@ -90,6 +92,7 @@ export default function RegistrantActionsMenu({
   onEdit,
   onDelete,
   onChangeCategory,
+  canChangeCategory,
   categoryChanges,
   onCategoryChanges,
   hasHistory,
@@ -244,7 +247,7 @@ export default function RegistrantActionsMenu({
             only open to say so. Not while an upgrade waits for its money
             (*Category Payment* below): one open change per runner (D10), as
             *Switch to …* goes while a switch waits (L13). */}
-        {canEdit && status === 'PAID' && categoryChanges !== 'payment' && (
+        {canEdit && status === 'PAID' && canChangeCategory && (
           <button
             className="action-dropdown-item flex items-center gap-3 px-4 py-2 text-sm text-left"
             role="menuitem"

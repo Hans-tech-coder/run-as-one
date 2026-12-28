@@ -16,7 +16,7 @@ import React from 'react';
 import type { Table } from '@tanstack/react-table';
 import AdminCardList from '../../../AdminCardList';
 import { MinorBadge, RegistrantStatusBadges, expiredExplanation } from './registrant-display';
-import { CategoryWithChange } from './category-change-display';
+import { CategoryLines, KitStatus, itemsOf } from './person-rows';
 import { LogisticsWithSwitch } from './logistics-change-display';
 import RegistrantRowActions, { type RegistrantRowActionHandlers } from './RegistrantRowActions';
 import type { RegistrantRow } from './RegistrantsTable';
@@ -83,7 +83,7 @@ export default function RegistrantCards({
           </>
         )}
         fields={row => [
-          { label: 'Category', value: <CategoryWithChange runner={row.original} detailed /> },
+          { label: 'Category', value: <CategoryLines runner={row.original} detailed /> },
           { label: 'Size', value: row.original.size || '—' },
           // Only on a runner who bought one, so a race without add-ons keeps
           // the card it had (the table hides its column the same way).
@@ -91,7 +91,11 @@ export default function RegistrantCards({
           { label: 'Province', value: row.original.addressProvince || '—' },
           { label: 'Logistics', value: <LogisticsWithSwitch runner={row.original} /> },
           // Only once this runner's kit is out (QR_KIT_CLAIM_PLAN.md).
-          ...(row.original.kitClaimedLabel ? [{ label: 'Kit Released', value: row.original.kitClaimedLabel }] : []),
+          ...(row.original.items
+            ? itemsOf(row.original).some(item => item.kitClaimedLabel)
+              ? [{ label: 'Kit', value: <KitStatus runner={row.original} /> }]
+              : []
+            : row.original.kitClaimedLabel ? [{ label: 'Kit Released', value: row.original.kitClaimedLabel }] : []),
           { label: 'Payment', value: row.original.paymentMethod },
         ]}
         actions={row => <RegistrantRowActions runner={row.original} layout="card" {...rowActions} />}

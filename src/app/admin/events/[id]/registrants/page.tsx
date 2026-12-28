@@ -1,4 +1,4 @@
-import { peopleCount, personKey } from '@/lib/multi-category';
+import { groupByPerson, personKey } from '@/lib/multi-category';
 import React from 'react';
 import prisma from '@/lib/db';
 import { can, requireTeamActor } from '@/lib/actor';
@@ -223,9 +223,7 @@ export default async function RegistrantsPage({
 
   // The tab counts people; each order's rows are counted on their own, as
   // heldPeopleByEvent does for the dashboards.
-  const rowsByOrder = new Map<unknown, typeof runners>();
-  for (const row of runners) rowsByOrder.set(row.registrationId, [...(rowsByOrder.get(row.registrationId) ?? []), row]);
-  const registrantPeople = [...rowsByOrder.values()].reduce((sum, rows) => sum + peopleCount(rows, perCategory), 0);
+  const registrantPeople = groupByPerson(runners, row => (perCategory ? String(row.registrationId) : null)).length;
 
   // What each receipt may do about pickup and delivery, and what the switch
   // panels quote from (LOGISTICS_CHANGE_PLAN.md Revision 2). Read in full

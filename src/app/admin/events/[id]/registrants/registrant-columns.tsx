@@ -14,7 +14,7 @@ import React from 'react';
 import { Check } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { MinorBadge, RegistrantStatusBadges } from './registrant-display';
-import { CategoryWithChange } from './category-change-display';
+import { CategoryLines, KitStatus, itemsOf } from './person-rows';
 import { LogisticsWithSwitch } from './logistics-change-display';
 import type { RegistrantRow } from './RegistrantsTable';
 import { rowChannel } from './paid-to';
@@ -138,7 +138,10 @@ export function buildRegistrantColumns({
       // on the bare order reference: it contains the order reference, so
       // looking up a whole group still works, and it keeps the members of a
       // group in their own order instead of an arbitrary one.
-      accessorKey: "runnerRef",
+      id: "runnerRef",
+      // Every item's own reference on a row that holds several, so a search
+      // for RM-D918005C-2 finds the runner it is on.
+      accessorFn: row => itemsOf(row).map(item => item.runnerRef).join(' '),
       header: "Reference",
       // The line under the reference is when the order was placed (page.tsx,
       // registeredAtLabel), worded as the Unpaid checkouts tab words its own.
@@ -185,10 +188,12 @@ export function buildRegistrantColumns({
       // The option, "(from 5K)" after a change, and its Kit changed chip
       // (CATEGORY_CHANGE_PLAN.md D7). Sorting and the filter still read the
       // plain name, which is what the accessor returns.
-      cell: ({ row }) => <CategoryWithChange runner={row.original} />,
-      filterFn: (row, columnId, filterValue) => {
+      // A runner with several medals lists them, and any one of them passes
+      // the filter (person-rows.tsx).
+      cell: ({ row }) => <CategoryLines runner={row.original} />,
+      filterFn: (row, _columnId, filterValue) => {
         if (!filterValue || filterValue.length === 0) return true;
-        return filterValue.includes(row.getValue(columnId));
+        return itemsOf(row.original).some(item => filterValue.includes(item.category));
       }
     },
     {
@@ -201,10 +206,10 @@ export function buildRegistrantColumns({
       // kit-claim desk. Sorts by the moment, so the not-yet-claimed group
       // together.
       id: "kit",
-      accessorFn: row => row.kitClaimedAt || '',
+      accessorFn: row => itemsOf(row).map(item => item.kitClaimedAt || '').sort().join(' ').trim(),
       header: "Kit",
-      cell: ({ row }) => row.original.kitClaimedLabel
-        ? <span className="status-badge success" title={`Released ${row.original.kitClaimedLabel}`}>Released</span>
+      cell: ({ row }) => itemsOf(row.original).some(item => item.kitClaimedLabel)
+        ? <KitStatus runner={row.original} />
         : <span className="text-[var(--text-muted)]">—</span>,
     },
     {

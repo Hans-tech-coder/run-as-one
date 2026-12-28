@@ -19,6 +19,8 @@ import type { Table } from '@tanstack/react-table';
 import BusyLabel from '@/components/ui/BusyLabel';
 import { useAlert } from '@/components/ui/AlertProvider';
 import type { RegistrantRow } from './RegistrantsTable';
+import { itemsOf, personRows } from './person-rows';
+import { runnersLabel } from '@/lib/multi-category';
 
 /**
  * The orders a removal would leave with no runner, split the way the delete
@@ -83,7 +85,10 @@ export function useDeleteRegistrantModal({
   const openDeleteModal = (runnerId: string) => {
     const runner = runners.find(r => r.id === runnerId);
     if (runner) {
-      setDeletingRunner(runner);
+      // What the runner keeps when this is one item of several, read now: the
+      // item is off the list before the modal has finished closing.
+      const row = personRows(runners).find(person => itemsOf(person).some(item => item.id === runnerId));
+      setDeletingRunner({ ...runner, itemsLeft: row ? itemsOf(row).length - 1 : 0 });
       setIsDeleteOpen(true);
     }
   };
@@ -131,6 +136,7 @@ export function useDeleteRegistrantModal({
     open: openDeleteModal,
     modalProps: {
       runner: deletingRunner,
+      itemsLeft: (deletingRunner?.itemsLeft ?? 0) as number,
       emptied: deletingRunner
         ? ordersEmptiedBy(runners, [deletingRunner.id, ...(deletingRunner.couplePartnerId ? [deletingRunner.couplePartnerId] : [])])
         : { pending: [], paid: [] },
@@ -145,6 +151,7 @@ export function useDeleteRegistrantModal({
 
 export function DeleteRegistrantModal({
   runner: deletingRunner,
+  itemsLeft,
   emptied,
   isOpen: isDeleteOpen,
   isClosing: isDeleteClosing,
@@ -166,11 +173,13 @@ export function DeleteRegistrantModal({
       >
         <div className="admin-modal-body flex flex-col gap-2">
           <h3 id="delete-registrant-title" className="text-xl font-semibold text-primary">
-            {deletingRunner?.couplePartnerId ? 'Delete Couple' : 'Delete Registrant'}
+            {deletingRunner?.couplePartnerId ? 'Delete Couple' : itemsLeft > 0 ? 'Delete Item' : 'Delete Registrant'}
           </h3>
           <p className="text-secondary text-sm leading-relaxed [overflow-wrap:anywhere]">
             {deletingRunner?.couplePartnerId
               ? `${deletingRunner.name} and ${deletingRunner.couplePartner} are registered as a couple, so both are deleted together. They will be removed from the registrants list, the counts and exports. This cannot be undone from the dashboard.`
+              : itemsLeft > 0
+              ? `Are you sure you want to delete ${deletingRunner?.category} (${deletingRunner?.runnerRef}) from ${deletingRunner?.name}? Only this item is removed; their other ${itemsLeft === 1 ? 'item stays' : `${itemsLeft} items stay`}. This cannot be undone from the dashboard.`
               : `Are you sure you want to delete ${deletingRunner?.name}? They will be removed from the registrants list, the counts and exports. This cannot be undone from the dashboard.`}
           </p>
           <EmptiedOrdersNote {...emptied} single={!deletingRunner?.couplePartnerId} />
@@ -178,6 +187,8 @@ export function DeleteRegistrantModal({
             <p className="m-0 rounded-panel border border-[var(--status-warning)]/30 bg-[var(--status-warning)]/10 px-3 py-2 text-sm leading-relaxed text-primary">
               {deletingRunner?.couplePartnerId
                 ? 'This couple paid. Deleting keeps their money in the revenue while the count falls. To give the money back, use Refund Couple instead.'
+                : itemsLeft > 0
+                ? 'This item is paid. Deleting keeps its money in the revenue while the count falls. To give the money back, use Refund Runner instead.'
                 : 'This runner paid. Deleting keeps their money in the revenue while the count falls. To give the money back, use Refund Runner instead.'}
             </p>
           )}
@@ -233,7 +244,8 @@ export function useBulkDeleteModal({
     const selectedRows = table.getSelectedRowModel().rows;
     if (selectedRows.length === 0) return;
 
-    const runnerIds = selectedRows.map(row => row.original.id);
+    // A runner is deleted with everything they hold on the order.
+    const runnerIds = selectedRows.flatMap(row => itemsOf(row.original).map(item => item.id));
 
     setIsBulkDeleting(true);
     try {
@@ -262,8 +274,9 @@ export function useBulkDeleteModal({
     open: () => setIsBulkDeleteOpen(true),
     modalProps: {
       count: table.getSelectedRowModel().rows.length,
+      itemCount: table.getSelectedRowModel().rows.flatMap(row => itemsOf(row.original)).length,
       emptied: isBulkDeleteOpen
-        ? ordersEmptiedBy(runners, table.getSelectedRowModel().rows.map(row => row.original.id))
+        ? ordersEmptiedBy(runners, table.getSelectedRowModel().rows.flatMap(row => itemsOf(row.original).map(item => item.id)))
         : { pending: [], paid: [] },
       isOpen: isBulkDeleteOpen,
       isClosing: isBulkDeleteClosing,
@@ -276,6 +289,7 @@ export function useBulkDeleteModal({
 
 export function BulkDeleteModal({
   count,
+  itemCount,
   emptied,
   isOpen: isBulkDeleteOpen,
   isClosing: isBulkDeleteClosing,
@@ -298,7 +312,7 @@ export function BulkDeleteModal({
         <div className="admin-modal-body flex flex-col gap-2">
           <h3 id="bulk-delete-registrants-title" className="text-xl font-semibold text-primary">Delete Selected Registrants</h3>
           <p className="text-secondary text-sm leading-relaxed">
-            Are you sure you want to delete the {count} selected registrants? They will be removed from the registrants list, the counts and exports. This cannot be undone from the dashboard.
+            Are you sure you want to delete the {count} selected {count === 1 ? 'registrant' : 'registrants'}{itemCount > count ? ` (${runnersLabel(count, itemCount)})` : ''}? They will be removed from the registrants list, the counts and exports. This cannot be undone from the dashboard.
           </p>
           <EmptiedOrdersNote {...emptied} single={false} />
         </div>

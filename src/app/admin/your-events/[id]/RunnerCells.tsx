@@ -6,6 +6,7 @@
 
 import React from 'react';
 import type { ClientRunnerRow } from '@/lib/client-runners';
+import { groupByPerson, itemsSummary } from '@/lib/multi-category';
 import { KitChangedChip } from '../../events/[id]/registrants/category-change-display';
 
 export const NO_SHIRT = 'No Shirt';
@@ -28,6 +29,41 @@ export function CategoryLine({ runner, detailed = false }: { runner: ClientRunne
       {runner.kitChange && <KitChangedChip kit={runner.kitChange} detailed={detailed} />}
     </span>
   );
+}
+
+/** A runner as the list shows them: what they hold on one order, one row or several. */
+export type ClientPerson = ClientRunnerRow & { items: ClientRunnerRow[] };
+
+/**
+ * One row per runner. On a multi-category event a runner with three medals is
+ * three rows of `rows`, folded here; everyone else is their own.
+ */
+export function clientPeople(rows: ClientRunnerRow[]): ClientPerson[] {
+  return groupByPerson(rows, row => row.sharedRef || null).map(items => ({
+    ...items[0],
+    items,
+    ref: items.length > 1 ? items[0].sharedRef : items[0].ref,
+    addOns: items.map(item => item.addOns).filter(Boolean).join(', '),
+  }));
+}
+
+/** The category, or one line per medal, "× 2" for two alike. A changed one keeps its own line. */
+export function CategoryLines({ runner, detailed = false }: { runner: ClientPerson; detailed?: boolean }) {
+  if (runner.items.length === 1) return <CategoryLine runner={runner} detailed={detailed} />;
+  const moved = runner.items.filter(item => item.changedFrom);
+  const plain = runner.items.filter(item => !item.changedFrom).map(item => item.category);
+  return (
+    <span className="flex flex-col items-start gap-1">
+      {[...new Set(plain)].map(name => <span key={name}>{itemsSummary(plain.filter(other => other === name))}</span>)}
+      {moved.map(item => <CategoryLine key={item.ref} runner={item} detailed={detailed} />)}
+    </span>
+  );
+}
+
+/** The shirt sizes in the kits; *No Shirt* when nothing on the row is worn. */
+export function SizeLine({ runner }: { runner: ClientPerson }) {
+  const sizes = [...new Set(runner.items.map(item => item.size).filter(Boolean))];
+  return sizes.length > 0 ? <>{sizes.join(', ')}</> : <NoShirt />;
 }
 
 export function StatusBadge({ status }: { status: ClientRunnerRow['status'] }) {

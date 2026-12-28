@@ -158,7 +158,8 @@ to the navbar and footer (`app/SiteFrame.tsx`): the **client's logo** (its name 
 linking to `/events`, and the client footer (`components/ClientSiteFooter.tsx`,
 D9: logo, name, public email / phone, website, socials, Run As One's address
 for payment concerns, Privacy / Terms / Feedback, "Powered by Run As One"; no
-Organizers column). `/events` lists only that client's upcoming races
+Organizers column). The main site's own footer (`components/Footer.tsx`) instead
+credits its developer: "Powered by Triqova", linked to triqova.com. `/events` lists only that client's upcoming races
 (`clientId`, still `resultsOnly: false`) under its **hero**
 (`components/ClientSiteHero.tsx`, the event page's `.event-hero` banner: hero
 image, headline — the client's name when only an image is set — and tagline;
@@ -669,7 +670,7 @@ link, a reused reference its holder. A save goes to the registrants list
 searched to the new order ref. Rows of a STAFF order carry an **Encoded by
 {name}** chip (neutral) under the status, in the table, the cards and the
 detail modal (`registrant-rows.ts` `encodedBy`, `EncodedByBadge`)) ·
-`/admin/events/[id]/registrants` (**Change
+`/admin/events/[id]/registrants` (**one row per runner on a multi-category event**, `person-rows.tsx`: the medals listed in it, *Which item?* (`ItemPicker.tsx`) before an action on one of them, the CSV one line per item; **Change
 category** (`CATEGORY_CHANGE_PLAN.md` Session 2): a row-menu item with icon and
 label, on a PAID order and for `registration:edit`, opens `CategoryChangeModal`
 — the options as radio tiles with seats left (full ones and the current one

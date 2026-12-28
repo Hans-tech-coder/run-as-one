@@ -26,6 +26,7 @@ import type { RegistrantPermissions, RegistrantRow } from './RegistrantsTable';
 import RegistrantTransactionFields from './RegistrantTransactionFields';
 import RegistrantGuardianConsent from './RegistrantGuardianConsent';
 import { CategoryWithChange } from './category-change-display';
+import { ItemList } from './person-rows';
 import {
   MinorBadge,
   EncodedByBadge,
@@ -35,6 +36,7 @@ import {
 
 export default function RegistrantDetailModal({
   runner,
+  items,
   orderRunners,
   eventId,
   permissions,
@@ -48,6 +50,8 @@ export default function RegistrantDetailModal({
   onOpenEmail,
 }: {
   runner: RegistrantRow;
+  /** What this runner holds on the order: one row, or several on a multi-category event. */
+  items: RegistrantRow[];
   /**
    * Every live runner on this runner's order, in order, as the table holds
    * them now — so a split order's parcels are grouped from the addresses on
@@ -124,11 +128,18 @@ export default function RegistrantDetailModal({
               <div className="space-y-4">
                 <h4 className="text-sm font-semibold text-secondary">Race Details</h4>
                 <div className="space-y-2 text-sm">
-                  <p className="flex flex-col"><span className="text-[var(--text-muted)]">Category</span> <span className="text-primary font-medium"><CategoryWithChange runner={runner} detailed /></span></p>
+                  {items.length > 1 ? (
+                    <div className="flex flex-col">
+                      <span className="text-[var(--text-muted)]">Categories ({items.length} items)</span>
+                      <ItemList items={items} />
+                    </div>
+                  ) : (
+                    <p className="flex flex-col"><span className="text-[var(--text-muted)]">Category</span> <span className="text-primary font-medium"><CategoryWithChange runner={items[0] ?? runner} detailed /></span></p>
+                  )}
                   {/* Fun-run packages have none, and a blank row reads like
                       missing data rather than an absent field. */}
-                  {runner.distance && <p className="flex flex-col"><span className="text-[var(--text-muted)]">Distance</span> <span className="text-primary font-medium">{runner.distance}</span></p>}
-                  <p className="flex flex-col"><span className="text-[var(--text-muted)]">Shirt Size</span> <span className="text-primary font-medium">{runner.size}</span></p>
+                  {items.length === 1 && runner.distance && <p className="flex flex-col"><span className="text-[var(--text-muted)]">Distance</span> <span className="text-primary font-medium">{runner.distance}</span></p>}
+                  {items.length === 1 && <p className="flex flex-col"><span className="text-[var(--text-muted)]">Shirt Size</span> <span className="text-primary font-medium">{runner.size}</span></p>}
                   {/* This runner's own add-ons (ADD_ONS_PLAN.md D3), one
                       line each, beside the shirt they are packed with. Left
                       out for a runner who bought none. */}

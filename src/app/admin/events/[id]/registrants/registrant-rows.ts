@@ -5,6 +5,7 @@ import { isManualPaymentMethod } from '@/lib/payment-correction-rules';
 import type { CategoryChangeView } from '@/lib/category-change-view';
 import { orderLogisticsFields, type LogisticsChangeView } from '@/lib/logistics-change-view';
 import { runnerRef } from '@/lib/order-ref';
+import { personKey } from '@/lib/multi-category';
 import { isPdfProof } from '@/lib/uploads';
 import { EMAIL_KIND_LABELS, outstandingEmail } from '@/lib/email-delivery';
 import { isBankTransfer, isComplimentary, paymentMethodLabel } from '@/lib/registration-codes';
@@ -84,6 +85,7 @@ export function buildRegistrantRows({
   csvInstant: (value: Date) => string;
 }): Record<string, unknown>[] {
   const runners: Record<string, unknown>[] = [];
+  let people = 0;
   event.registrations.forEach(order => {
     // page.tsx reads every runner the order charged for, for the split alone
     // (lib/paid-runners.ts): without the removed and refunded ones it would
@@ -115,7 +117,13 @@ export function buildRegistrantRows({
     // columns sum to the order total (lib/runner-money.ts), from the same input
     // the refund quote reads (lib/paid-runners.ts), so the two agree.
     const money = splitOrderMoney(reg, paidRunners.map(paidMoneyRunner), event.shirtSizeUpcharge);
+    // A person's items share their number: No. counts runners, and the screen
+    // shows them as one row (person-rows.tsx).
+    const numbers = new Map<string, number>();
     reg.runners.forEach((runner, rowIndex) => {
+      const person = event.multiCategory ? personKey(runner) : runner.id;
+      const regNo = numbers.get(person) ?? ++people;
+      numbers.set(person, regNo);
       // The split is over every paid runner; the logistics fields over the rows.
       const runnerIndex = paidRunners.findIndex(paid => paid.id === runner.id);
       runners.push({
@@ -136,7 +144,7 @@ export function buildRegistrantRows({
         // list as it stands and not a bib number: cancel an early order and
         // everyone behind it shifts up by one. A number that has to survive
         // that would need a column of its own.
-        regNo: runners.length + 1,
+        regNo,
         orderRef: reg.orderRef,
         // When the order was placed: the moment the registration form was
         // submitted, which for an online payment is when the runner went to

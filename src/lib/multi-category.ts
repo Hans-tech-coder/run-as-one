@@ -24,6 +24,8 @@
  * **Runners and items are counted apart.** A screen that says *runners* counts
  * people (`peopleCount`, `runnersLabel`; per event, `heldPeopleByEvent` in
  * lib/pending-expiry.ts); slots and kits count rows, called *items* beside them.
+ * A list of runners shows one row per person (`groupByPerson`), naming what
+ * they hold (`itemsSummary`); a CSV stays one line per item.
  *
  * Off (every other event), one person is one row, as lib/runner-match.ts M1
  * has always said. "Same person" is M1's key (`runnerKey`, lib/runner-key.ts).
@@ -85,6 +87,37 @@ export function participantMultiCategoryError(
  */
 export function peopleCount(rows: readonly unknown[], multiCategory: boolean): number {
   return multiCategory ? new Set(rows.map(personKey)).size : rows.length;
+}
+
+/**
+ * Rows folded into one group per person, in the order they first appear.
+ * `orderOf` names the order a row is on, or null for a row that is always a
+ * runner of its own (an ordinary event). A person on two orders is two groups,
+ * as the counts have it: two payments.
+ */
+export function groupByPerson<T>(rows: readonly T[], orderOf: (row: T) => string | null): T[][] {
+  const groups: T[][] = [];
+  const byKey = new Map<string, T[]>();
+  for (const row of rows) {
+    const order = orderOf(row);
+    const key = order === null ? null : `${order}|${personKey(row)}`;
+    const group = key === null ? undefined : byKey.get(key);
+    if (group) {
+      group.push(row);
+      continue;
+    }
+    const started = [row];
+    groups.push(started);
+    if (key !== null) byKey.set(key, started);
+  }
+  return groups;
+}
+
+/** "RNR 2026 × 2, BIZRUN": what one runner holds, alike ones counted together. */
+export function itemsSummary(names: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...counts].map(([name, count]) => (count > 1 ? `${name} × ${count}` : name)).join(', ');
 }
 
 /** How many runners on this order pay the platform fee (MC3). */

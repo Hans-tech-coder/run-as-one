@@ -91,6 +91,7 @@ export type RegistrantQueues = ReturnType<typeof useRegistrantQueues>;
 export default function RegistrantsToolbar({
   table,
   runners,
+  people,
   queues,
   globalFilter,
   setGlobalFilter,
@@ -102,7 +103,10 @@ export default function RegistrantsToolbar({
   kitClaimHref,
 }: {
   table: Table<RegistrantRow>;
+  /** One per item: what the filters offer. */
   runners: RegistrantRow[];
+  /** One per runner, as the table lists them (person-rows.tsx): what the queues count. */
+  people: RegistrantRow[];
   queues: RegistrantQueues;
   globalFilter: string;
   setGlobalFilter: (value: string) => void;
@@ -129,11 +133,11 @@ export default function RegistrantsToolbar({
     showOnlyPacers, setShowOnlyPacers,
   } = queues;
 
-  const unsentEmailCount = useMemo(() => runners.filter(r => r.emailPending).length, [runners]);
+  const unsentEmailCount = useMemo(() => people.filter(r => r.emailPending).length, [people]);
 
   const needsValidationCount = useMemo(
-    () => runners.filter(needsValidation).length,
-    [runners]
+    () => people.filter(needsValidation).length,
+    [people]
   );
 
   const hasMinors = useMemo(() => runners.some(r => r.isMinor), [runners]);

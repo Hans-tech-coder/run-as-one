@@ -15,6 +15,7 @@
 import React from 'react';
 import { MessageSquare, MessageSquareText, Mail, MailWarning } from 'lucide-react';
 import RegistrantActionsMenu from './RegistrantActionsMenu';
+import { itemsOf } from './person-rows';
 import type { RegistrantPermissions, RegistrantRow } from './RegistrantsTable';
 import type { OrderSwitchMenu } from './useOrderSwitch';
 import type { CategoryChangesMenu } from './useCategoryChanges';
@@ -95,6 +96,9 @@ export default function RegistrantRowActions({
       onEdit={onEdit}
       onDelete={onDelete}
       onChangeCategory={onChangeCategory}
+      // On a row of several items each stands on its own: one may wait for an
+      // upgrade's payment while another can still move.
+      canChangeCategory={itemsOf(runner).some(item => categoryChangesFor(item) !== 'payment')}
       categoryChanges={categoryChangesFor(runner)}
       onCategoryChanges={onCategoryChanges}
       hasHistory={hasHistory(runner)}

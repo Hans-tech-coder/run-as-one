@@ -87,7 +87,25 @@ export default function Footer({ site }: { site: SiteClient | null }) {
         </>
       }
       nav={<FooterNav columns={columns} />}
-      bottomLeft={<>&copy; {year} {SITE_NAME}. All rights reserved.</>}
+      bottomLeft={
+        <>
+          &copy; {year} {SITE_NAME}. All rights reserved.
+          {/* The developer's credit. Main site only: a client's footer already
+              says "Powered by Run As One" in its own bottom bar. */}
+          <span className="block">
+            Powered by{' '}
+            <a
+              href="https://triqova.com"
+              target="_blank"
+              rel="noopener"
+              className="inline-block py-1 font-semibold underline underline-offset-4"
+            >
+              Triqova
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </span>
+        </>
+      }
       bottomRight="Built for runners, organizers, and the communities behind them."
     />
   );

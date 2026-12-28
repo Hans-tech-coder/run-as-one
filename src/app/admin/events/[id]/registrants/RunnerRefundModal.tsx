@@ -213,7 +213,7 @@ export default function RunnerRefundModal({ runner, onClose }: { runner: Registr
           <div className="p-6 max-sm:px-4 max-sm:py-3 border-b border-[var(--dash-border)] flex justify-between items-start gap-4 shrink-0">
             <div className="min-w-0">
               <h3 id={ids.title} className="text-xl font-semibold text-primary m-0">{partner ? 'Refund Couple' : 'Refund Runner'}</h3>
-              <p className="text-sm text-secondary mt-1 m-0 [overflow-wrap:anywhere]">{runner.runnerRef} &middot; {names}</p>
+              <p className="text-sm text-secondary mt-1 m-0 [overflow-wrap:anywhere]">{runner.runnerRef} &middot; {names}{runner.multiCategory ? ` · ${runner.category}` : ''}</p>
             </div>
             <button
               type="button"

@@ -19,7 +19,8 @@
  * (`registrantOrders` in `client-race-report.ts`): a runner on a PAID order or
  * on a bank transfer awaiting verification, never a removed runner or one on a
  * removed order. An unpaid checkout is not a runner and is not listed. So the
- * list's length is the *Registered Runners* tile.
+ * list's length is the *Registered Runners* tile: on a multi-category event
+ * `RunnerList.tsx` shows a runner's items as one row (`sharedRef`).
  *
  * **The delivery address is the staff list's** (`registrants/page.tsx`): the
  * order's own address, or — on an order split per household — this runner's
@@ -64,11 +65,20 @@ import { categoryMove } from '@/app/admin/events/[id]/registrants/category-chang
 import { LOGISTICS_CHANGE_STATUSES } from './logistics-change';
 import { logisticsMove } from '@/app/admin/events/[id]/registrants/logistics-change-display';
 import { ADD_ON_LINES_READ, addOnItemsText } from './add-ons';
+import { groupByPerson } from './multi-category';
 
 /** One runner as a client sees it. Blank strings, never null, for what was not given. */
 export type ClientRunnerRow = {
   /** "RM-D918005C-2", or the bare order reference for a runner alone on an order. */
   ref: string;
+  /**
+   * The order reference, on a runner holding several items of a multi-category
+   * event (lib/multi-category.ts): the list folds those rows into one. Blank
+   * for everyone else, whose row is the runner. Same person is read by name
+   * alone here, because the birthdate never leaves the query and an order that
+   * repeats a person is that person only (MC1).
+   */
+  sharedRef: string;
   firstName: string;
   lastName: string;
   /** The category the runner stands in now. */
@@ -110,6 +120,7 @@ export async function clientRunners(actor: Actor, eventId: string): Promise<Clie
       clientId: true,
       province: true,
       location: true,
+      multiCategory: true,
       logisticsDeliveryFeeInside: true,
       logisticsDeliveryFeeOutside: true,
     },
@@ -199,6 +210,9 @@ export async function clientRunners(actor: Actor, eventId: string): Promise<Clie
       })),
     };
     const switchedFrom = logisticsMove(switches)?.from ?? '';
+    const holdsSeveral = new Set(
+      groupByPerson(order.runners, () => (event.multiCategory ? order.id : null)).filter(items => items.length > 1).flat(),
+    );
     order.runners.forEach((runner, index) => {
       const shipment = shipments?.find(s => s.runners.includes(index));
       const move = categoryMove({
@@ -212,6 +226,7 @@ export async function clientRunners(actor: Actor, eventId: string): Promise<Clie
       });
       rows.push({
         ref: runnerRef(order.orderRef, runner.runnerNo, order.runners.length),
+        sharedRef: holdsSeveral.has(runner) ? order.orderRef : '',
         firstName: runner.firstName,
         lastName: runner.lastName,
         category: runner.category.name,
